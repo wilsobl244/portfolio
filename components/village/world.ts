@@ -7,8 +7,11 @@ import * as THREE from "three";
  */
 export const PLANET_RADIUS = 75;
 
-/** How far from the centre villagers are allowed to wander. */
-export const WANDER_RADIUS = 13;
+/**
+ * Where villagers may wander. The front edge matters most: any closer to the
+ * camera and the bottom of the screen cuts them off.
+ */
+export const WANDER = { left: -7, right: 7, back: -4, front: 4.2 };
 
 /** Gubby is ~6 studs tall in Roblox; this makes villagers ~1.8 units tall. */
 export const VILLAGER_SCALE = 0.3; // keep equal to STUD below
@@ -69,28 +72,52 @@ export type HouseSpec = {
   x: number;
   z: number;
   yaw: number;
-  wall: string;
+  /** 1 is about 3.1 units tall. Everything around the house moves along with it. */
+  size: number;
   roof: string;
+  /** False keeps the cottage's own pink roof. */
+  repaint: boolean;
 };
 
 /** Each house doubles as a link to a section of the portfolio. */
 export const HOUSES: HouseSpec[] = [
-  { id: "about", label: "About me", x: -7.5, z: -4.5, yaw: 0.5, wall: "#fff4e4", roof: "#f28b9b" },
-  { id: "projects", label: "Projects", x: 0.5, z: -9, yaw: 0, wall: "#fdf0f3", roof: "#9cc7e8" },
-  { id: "contact", label: "Contact", x: 8, z: -4, yaw: -0.55, wall: "#fff8df", roof: "#b7a6e6" },
+  { id: "about", label: "About me", x: -7, z: -4.8, yaw: 0.45, size: 1.3, roof: "#ec9fb0", repaint: false },
+  { id: "projects", label: "Projects", x: -0.4, z: -8.2, yaw: 0.02, size: 1.42, roof: "#8fc4f0", repaint: true },
+  { id: "contact", label: "Contact", x: 7.6, z: -4.6, yaw: -0.5, size: 1.3, roof: "#b39cf0", repaint: true },
 ];
+
+/* Measured on the cottage at size 1, as seen from the house itself:
+   x is sideways, y is up, z is out of the front door. */
+/** Half the width of the walls and of the roof, and where the front wall is. */
+const WALL = 1.45;
+const ROOF = 1.66;
+const FRONT = 1.4;
+/** Middle of the front step. */
+const STEP = { x: 0.43, z: 2 };
+/** Top of the chimney. */
+export const CHIMNEY = { x: 0.82, y: 3.02, z: -0.62 };
 
 /** Roblox studs → scene units. Same for every Roblox model so sizes stay consistent. */
 export const STUD = 0.3;
 
-export type Placement = { x: number; z: number; yaw: number; s: number };
+export type Placement = {
+  x: number;
+  z: number;
+  yaw: number;
+  s: number;
+  /** Extra height stretch: below 1 is squat, above 1 is tall. */
+  tall?: number;
+  color?: string;
+  /** Second colour: the flowers on a bush. */
+  accent?: string;
+};
 
 /* --- stepping-stone paths from the pond to each house's door --- */
 
 export const PATH_STONES: Placement[] = (() => {
   const out: Placement[] = [];
   for (const h of HOUSES) {
-    const door = { x: h.x + Math.sin(h.yaw) * 1.9, z: h.z + Math.cos(h.yaw) * 1.9 };
+    const door = atHouse(h, STEP.x, STEP.z, 0, 0.2);
     const dx = door.x - POND.x;
     const dz = door.z - POND.z;
     const len = Math.hypot(dx, dz);
@@ -114,95 +141,273 @@ function near(list: { x: number; z: number }[], x: number, z: number, d: number)
   return list.some((o) => Math.hypot(o.x - x, o.z - z) < d);
 }
 
-const HOUSE_ZONE: Obstacle[] = HOUSES.map((h) => ({ x: h.x, z: h.z, r: 2.4 }));
-/** True if (x, z) is inside the foreground strip the camera looks across. */
-const inForeground = (x: number, z: number) => z > 4 && Math.abs(x) < 13;
+/**
+ * Turns a spot described from a house's own point of view (+z = out of the
+ * door) into world x, z. The first pair grows with the house; the second is a
+ * plain distance in world units, for things that keep their own size.
+ */
+function atHouse(h: HouseSpec, x: number, z: number, dx = 0, dz = 0) {
+  const c = Math.cos(h.yaw);
+  const s = Math.sin(h.yaw);
+  const lx = x * h.size + dx;
+  const lz = z * h.size + dz;
+  return { x: h.x + c * lx + s * lz, z: h.z - s * lx + c * lz };
+}
 
-/* --- trees (your Roblox tree: ~4 units tall, canopy ~3.5 wide) --- */
+/* --- trees (~4 units tall, canopy ~3.5 wide at size 1) ---
+   Placed by hand, like decorating an island: each stands on its own, tall
+   ones at the back and small ones in front. The gaps are judged from the
+   camera, so canopies don't pile up behind each other. */
 
-export const TREES: Placement[] = (() => {
-  const rand = seeded(7);
-  const out: Placement[] = [];
-  for (let tries = 0; out.length < 18 && tries < 3000; tries++) {
-    const a = rand() * Math.PI * 2;
-    const d = 8 + rand() * 15;
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
-    if (HOUSE_ZONE.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2)) continue;
-    if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 3) continue;
-    if (inForeground(x, z)) continue;
-    if (near(PATH_STONES, x, z, 1.8)) continue;
-    if (near(out, x, z, 3.6)) continue;
-    out.push({ x, z, yaw: rand() * Math.PI * 2, s: 0.85 + rand() * 0.35 });
-  }
-  return out;
+const PINK = ["#ffbdd3", "#ffcfdf", "#ffaac6"];
+
+export type Tree = Placement & { cherry?: boolean; apples?: boolean; mushrooms?: string };
+
+export const TREES: Tree[] = [
+  // back row, in the gaps between the houses
+  { x: -4.9, z: -12.6, yaw: 0.4, s: 1.38, cherry: true, color: PINK[0] },
+  { x: 7, z: -12.6, yaw: -0.3, s: 1.36, tall: 1.05, color: "#a9dc84", apples: true, mushrooms: "#ff9aa8" },
+  { x: -10.5, z: -18.5, yaw: 1.2, s: 0.85, color: "#cbe68c" },
+  // sides
+  { x: -12.2, z: -11, yaw: 0.3, s: 1.08, color: "#93d494", apples: true },
+  { x: 13.4, z: -11, yaw: -0.2, s: 1.12, cherry: true, color: PINK[1] },
+  { x: -21, z: -10, yaw: 1, s: 1.2, cherry: true, color: PINK[2] },
+  { x: -17.5, z: -1.6, yaw: 0.2, s: 0.95, cherry: true, color: PINK[0] },
+  { x: 18, z: -1.2, yaw: 2.8, s: 0.92, color: "#9bd8a8" },
+  // nearest: small, so they frame the view without filling it
+  { x: -10.9, z: 2.6, yaw: 0.2, s: 0.62, color: "#bbe187", mushrooms: "#ffc08f" },
+  { x: 11, z: 2.4, yaw: -0.4, s: 0.64, tall: 0.95, color: "#93d494" },
+];
+
+export const CHERRY_TREES = TREES.filter((t) => t.cherry);
+export const APPLE_TREES = TREES.filter((t) => t.apples);
+
+/* --- props --- */
+
+export const BENCH = { x: 6.75, z: 1.75, yaw: -1.05 };
+
+/** A small lantern beside the bench, only there at night. */
+export const LANTERN = { x: 5.75, z: 0.75 };
+
+/** In front of each door, where light falls out at night. */
+export const DOORSTEPS = HOUSES.map((h) => ({ ...atHouse(h, STEP.x, STEP.z, 0, 0.65), yaw: h.yaw, s: h.size }));
+
+/** Air between a roof and its sign. */
+const SIGN_GAP = 0.25;
+
+/**
+ * One signpost per house (2.5 units tall at size 1), turned to face the camera.
+ * The boards of the outer two hang towards their house, and the middle one's
+ * hangs to the left.
+ */
+const SIGN_SPOTS: Record<string, { side: -1 | 1; size: number }> = {
+  about: { side: -1, size: 1.32 },
+  projects: { side: 1, size: 1.55 },
+  contact: { side: 1, size: 1.32 },
+};
+/** From the post to the tip of the beam, at size 1. */
+const BEAM = 1.86;
+export const SIGNS = HOUSES.map((h) => {
+  const { side, size } = SIGN_SPOTS[h.id];
+  // the beam ends just short of the roof
+  const at = atHouse(h, side * ROOF, FRONT, side * (BEAM * size + SIGN_GAP), 0.5);
+  return { id: h.id, ...at, side, s: size, yaw: Math.atan2(-at.x, 16.5 - at.z) };
+});
+
+/** Distance between two pickets. */
+export const FENCE_STEP = 0.27;
+const FENCE_LENGTH = 2.43;
+export const FENCE_POSTS = [-1, 1].flatMap((side) => {
+  // one line either side of the middle house, turned forward a little
+  const h = HOUSES[1];
+  const { x: x0, z: z0 } = atHouse(h, side * ROOF, 0, side * 1.25, -0.4);
+  const { x: x1, z: z1 } = atHouse(h, side * ROOF, 0, side * (1.25 + FENCE_LENGTH), 0.1);
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const n = Math.round(len / FENCE_STEP);
+  return Array.from({ length: n + 1 }, (_, i) => ({
+    x: x0 + ((x1 - x0) * i * FENCE_STEP) / len,
+    z: z0 + ((z1 - z0) * i * FENCE_STEP) / len,
+    yaw: -Math.atan2(z1 - z0, x1 - x0),
+  }));
+});
+
+/** Two little families of mushrooms at the foot of a tree, on the camera's side. */
+export const MUSHROOMS: Placement[] = (() => {
+  const rand = seeded(5);
+  return TREES.filter((t) => t.mushrooms).flatMap((tree) => {
+    return [0, 1, 2].map((i) => {
+      const a = 0.5 + i * 0.75 + rand() * 0.3;
+      const d = 0.55 * tree.s + 0.45 + rand() * 0.25;
+      return {
+        x: tree.x + Math.cos(a) * d,
+        z: tree.z + Math.sin(a) * d,
+        yaw: rand() * 6.28,
+        s: [0.5, 0.36, 0.28][i],
+        color: tree.mushrooms,
+      };
+    });
+  });
 })();
 
-/* --- bushes (~2 units wide): beside houses, plus a loose ring at the edge --- */
+/* --- bushes (~2 units wide at size 1) --- */
 
-export const BUSHES: Placement[] = (() => {
-  const rand = seeded(21);
-  const out: Placement[] = [];
-  for (const h of HOUSES) {
-    // one on each side of the house, slightly in front
-    for (const side of [-1, 1]) {
-      const sx = Math.cos(h.yaw) * side * 2.3 + Math.sin(h.yaw) * 0.6;
-      const sz = -Math.sin(h.yaw) * side * 2.3 + Math.cos(h.yaw) * 0.6;
-      out.push({ x: h.x + sx, z: h.z + sz, yaw: rand() * 6.28, s: 0.6 + rand() * 0.15 });
-    }
+/** One flower colour per house, shared by its bushes and its flower bed. */
+const HOUSE_BLOOM: Record<string, string> = {
+  about: "#ffadc9", // pink
+  projects: "#ffe48f", // butter
+  contact: "#cdb5fb", // lavender
+};
+const WHITE = "#fffaf3";
+const LEAF = "#aadd92";
+
+export const BUSHES: Placement[] = [
+  ...HOUSES.flatMap((h) => {
+    const look = { color: LEAF, accent: HOUSE_BLOOM[h.id] };
+    const outer = h.x < 0 ? -1 : 1;
+    // the middle house has its sign on the right, so its hedge goes left
+    const hedge = h.id === "projects" ? -1 : outer;
+    return [
+      // a matching pair at the front corners, clear of the flower pots
+      { ...atHouse(h, -WALL, FRONT, -0.75, 0.2), yaw: h.yaw, s: 0.5, ...look },
+      { ...atHouse(h, WALL, FRONT, 0.75, 0.2), yaw: h.yaw, s: 0.5, ...look },
+      // one short hedge along the side
+      { ...atHouse(h, hedge * WALL, FRONT, hedge * 0.8, -0.95), yaw: h.yaw + Math.PI / 2, s: 0.54, ...look },
+      { ...atHouse(h, hedge * WALL, FRONT, hedge * 0.8, -2.1), yaw: h.yaw + Math.PI / 2, s: 0.54, ...look },
+    ];
+  }),
+  // a white pair framing the pond
+  { x: -4.7, z: 2.3, yaw: 0.35, s: 0.52, color: LEAF, accent: WHITE },
+  { x: 4.7, z: 2.3, yaw: -0.35, s: 0.52, color: LEAF, accent: WHITE },
+];
+
+/* --- rocks: two small groups --- */
+
+/** `kind` picks the shape in Rocks.tsx; kinds 1 and 3 are mossy. */
+export type Rock = Placement & { kind: number };
+
+export const ROCKS: Rock[] = [
+  // across the path from the bench
+  { x: -1.75, z: -2.9, yaw: 0.6, s: 0.46, tall: 0.95, kind: 3 },
+  { x: -1.05, z: -2.6, yaw: 2, s: 0.22, tall: 0.85, kind: 2 },
+  // in front, on the right
+  { x: 8.3, z: 2.9, yaw: 0.4, s: 0.5, tall: 0.95, color: "#fff6ec", kind: 1 },
+  { x: 7.5, z: 3.3, yaw: 1.1, s: 0.23, tall: 0.85, color: "#fff6ec", kind: 2 },
+];
+
+/**
+ * The ring of rocks around the pond, measured from the pond's centre.
+ * Sizes go big, small, medium... so the ring looks gathered by hand, and each
+ * rock gets as much room as its size needs, so they always sit snugly.
+ */
+export const POND_ROCKS: Rock[] = (() => {
+  const rand = seeded(17);
+  const sizes = [0.52, 0.4, 0.47, 0.43, 0.51, 0.39, 0.45, 0.49, 0.41];
+  const kinds = [1, 0, 2, 0, 3, 2, 0, 1, 2];
+  const tints = ["#ffffff", "#fff6ec", "#f6f0ff"];
+  const count = 27;
+  const ring = Array.from({ length: count }, (_, i) => sizes[i % sizes.length]);
+  const total = ring.reduce((a, b) => a + b, 0);
+
+  // walk around the oval in small steps, so spacing is even along the edge
+  const at = (a: number) => ({ x: 0.09 + Math.cos(a) * 3, z: 0.05 + Math.sin(a) * 2.5 });
+  const STEPS = 720;
+  const walked = [0];
+  for (let i = 1; i <= STEPS; i++) {
+    const p = at(((i - 1) / STEPS) * Math.PI * 2);
+    const q = at((i / STEPS) * Math.PI * 2);
+    walked.push(walked[i - 1] + Math.hypot(q.x - p.x, q.z - p.z));
   }
-  for (let tries = 0; out.length < 16 && tries < 2000; tries++) {
-    const a = rand() * Math.PI * 2;
-    const d = 11 + rand() * 6;
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
-    if (inForeground(x, z) && Math.abs(x) < 6) continue;
-    if (near(TREES, x, z, 2.5) || near(out, x, z, 2.6)) continue;
-    if (HOUSE_ZONE.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1)) continue;
-    if (near(PATH_STONES, x, z, 1.4)) continue;
-    out.push({ x, z, yaw: rand() * 6.28, s: 0.75 + rand() * 0.3 });
-  }
-  return out;
+  let used = 0;
+  return ring.map((s, i) => {
+    const target = ((used + s / 2) / total) * walked[STEPS];
+    used += s;
+    const step = walked.findIndex((w) => w >= target);
+    return {
+      ...at((step / STEPS) * Math.PI * 2),
+      yaw: rand() * Math.PI * 2,
+      s,
+      tall: 0.84 + rand() * 0.12,
+      kind: kinds[i % kinds.length],
+      color: tints[Math.floor(rand() * tints.length)],
+    };
+  });
 })();
 
-/* --- flowers (drawn ~1.6x their Roblox size so they read on screen), in a few small patches --- */
+/** Everything solid, with its size. */
+const SOLID: Obstacle[] = [
+  ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.5 * t.s })),
+  ...BUSHES.map((b) => ({ x: b.x, z: b.z, r: b.s })),
+  ...ROCKS.map((r) => ({ x: r.x, z: r.z, r: 1.1 * r.s })),
+  { x: BENCH.x, z: BENCH.z, r: 0.95 },
+  { x: LANTERN.x, z: LANTERN.z, r: 0.25 },
+  ...SIGNS.map((s) => ({ x: s.x, z: s.z, r: 0.25 })),
+  ...FENCE_POSTS.map((f) => ({ x: f.x, z: f.z, r: 0.18 })),
+];
 
-export const FLOWERS: Placement[] = (() => {
-  const rand = seeded(42);
+/* --- flowers: one neat bed beside each front path --- */
+
+export const FLOWERS: Placement[] = HOUSES.flatMap((h) => {
+  // on the other side of the path from the sign
+  const side = h.x < 0 ? 1 : -1;
   const out: Placement[] = [];
-  const blocked = (x: number, z: number) =>
-    Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.7 ||
-    HOUSE_ZONE.some((o) => Math.hypot(o.x - x, o.z - z) < o.r) ||
-    near(PATH_STONES, x, z, 0.45) ||
-    near(TREES, x, z, 0.6) ||
-    near(BUSHES, x, z, 1.1) ||
-    near(out, x, z, 0.45);
-  for (let patch = 0, tries = 0; patch < 8 && tries < 800; tries++) {
-    const a = rand() * Math.PI * 2;
-    const d = 3.5 + rand() * 12;
-    const cx = Math.cos(a) * d;
-    const cz = Math.sin(a) * d;
-    if (blocked(cx, cz)) continue;
-    patch++;
-    const n = 2 + Math.floor(rand() * 3);
-    for (let i = 0; i < n; i++) {
-      const x = cx + (rand() - 0.5) * 2;
-      const z = cz + (rand() - 0.5) * 2;
-      if (!blocked(x, z)) out.push({ x, z, yaw: rand() * 6.28, s: 1.4 + rand() * 0.5 });
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 3; i++) {
+      // two short rows that bend gently away from the door
+      const x = 0.15 + row * 0.55 + i * i * 0.05;
+      const z = 0.95 + i * 0.55 + row * 0.12;
+      out.push({
+        ...atHouse(h, side * WALL, FRONT, side * x, z),
+        yaw: side * 0.25,
+        s: 1.1 + ((i + row) % 2) * 0.12,
+        // one white flower in the middle of each row
+        color: i === 1 ? WHITE : HOUSE_BLOOM[h.id],
+      });
     }
+  }
+  return out;
+});
+
+/* --- small grass tufts, gathered around trees, rocks and fences --- */
+
+export const GRASS_TUFTS: Placement[] = (() => {
+  const rand = seeded(64);
+  const out: Placement[] = [];
+  const greens = ["#a5d47c", "#97cb74", "#b7dd8a"];
+  const anchors: Obstacle[] = [
+    ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.5 * t.s })),
+    ...ROCKS.filter((r) => r.s > 0.4).map((r) => ({ x: r.x, z: r.z, r: 1.1 * r.s })),
+    ...FENCE_POSTS.filter((_, i) => i % 5 === 2).map((f) => ({ x: f.x, z: f.z, r: 0.15 })),
+  ];
+  for (let tries = 0; out.length < 35 && tries < 2000; tries++) {
+    const at = anchors[tries % anchors.length];
+    const a = rand() * Math.PI; // on the side facing the camera
+    const d = at.r + 0.15 + rand() * 0.4;
+    const x = at.x + Math.cos(a) * d;
+    const z = at.z + Math.sin(a) * d;
+    const free =
+      !near(PATH_STONES, x, z, 0.45) &&
+      !near(MUSHROOMS, x, z, 0.35) &&
+      !near(FLOWERS, x, z, 0.4) &&
+      !near(out, x, z, 0.5) &&
+      !SOLID.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.08);
+    if (!free) continue;
+    out.push({ x, z, yaw: rand() * 6.28, s: 0.7 + rand() * 0.5, color: greens[out.length % 3] });
   }
   return out;
 })();
 
 /** Things villagers walk around. Flowers are small enough to walk through. */
 export const OBSTACLES: Obstacle[] = [
-  { ...POND, r: POND.r + 0.6 },
-  ...HOUSES.map((h) => ({ x: h.x, z: h.z, r: 2.2 })),
-  ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.5 * t.s })),
-  ...BUSHES.map((b) => ({ x: b.x, z: b.z, r: 1.1 * b.s })),
+  { ...POND, r: POND.r + 0.8 },
+  ...HOUSES.map((h) => ({ x: h.x, z: h.z, r: 2 * h.size })),
+  // nobody stands on a front path, where the camera flies in
+  ...HOUSES.map((h) => ({ ...atHouse(h, STEP.x, STEP.z, 0, 1.6), r: 1.2 })),
+  // nor in front of a sign
+  ...SIGNS.map((s) => ({ x: s.x - s.side * s.s, z: s.z + 1.2, r: 1.3 })),
+  ...SOLID,
 ];
 
 export function isBlocked(x: number, z: number, pad = 0.4) {
-  if (Math.hypot(x, z) > WANDER_RADIUS) return true;
+  if (x < WANDER.left || x > WANDER.right || z < WANDER.back || z > WANDER.front) return true;
   return OBSTACLES.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + pad);
 }

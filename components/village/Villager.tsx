@@ -5,6 +5,8 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html, useGLTF } from "@react-three/drei";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import * as THREE from "three";
+import { NIGHT, WHEN, currentTheme, phase } from "./night";
+import { selfLit, setAll, useNight } from "./useNight";
 import { VILLAGER_SCALE, isBlocked, placeOnPlanet, seeded } from "./world";
 
 const MODEL = "/models/gubby.glb";
@@ -32,6 +34,8 @@ export type VillagerSpec = {
   z: number;
   seed: number;
   lines: string[];
+  /** Said now and then at night. */
+  nightLines: string[];
 };
 
 type Bones = {
@@ -46,13 +50,16 @@ type Bones = {
 const WALK_SPEED = 1.1; // units per second
 const CAMERA_Z = 16.5; // villagers turn towards this point to "look at" you
 const TURN_SPEED = 5;
+const DAY_SHADOW = new THREE.Color("#ffffff");
+const NIGHT_SHADOW = new THREE.Color(NIGHT.gubbyShadow);
 
 export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }) {
   const { scene } = useGLTF(MODEL, false, true);
 
   // Each villager needs its own skeleton, so clone with SkeletonUtils.
-  const model = useMemo(() => {
+  const { model, lit } = useMemo(() => {
     const model = cloneSkinned(scene);
+    const lit: THREE.MeshStandardMaterial[] = [];
     model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
@@ -69,10 +76,17 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
         mat.vertexColors = false;
         mat.roughness = 0.75;
         m.material = mat;
+        lit.push(selfLit(mat));
       }
     });
-    return model;
+    return { model, lit };
   }, [scene]);
+
+  const shadow = useRef<THREE.MeshBasicMaterial>(null);
+  useNight(() => {
+    shadow.current?.color.lerpColors(DAY_SHADOW, NIGHT_SHADOW, phase(WHEN.lights));
+    setAll(lit, "emissiveIntensity", NIGHT.friendGlow * phase(WHEN.lights));
+  }, lit);
 
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -84,12 +98,14 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
     rand: seeded(spec.seed),
     x: spec.x,
     z: spec.z,
-    yaw: seeded(spec.seed + 1)() * Math.PI * 2,
+    yaw: Math.atan2(-spec.x, CAMERA_Z - spec.z), // starts out facing you
     tx: spec.x,
     tz: spec.z,
     walking: false,
-    wait: 1 + (spec.seed % 3),
+    wait: 5 + (spec.seed % 3),
     phase: 0,
+    time: 0, // drives breathing and looking around; stops when paused
+    flow: 0,
     blend: 0, // 0 = idle pose, 1 = full walk swing
     hop: 0, // little jump when clicked
     faceYaw: null as number | null, // direction to turn to while standing still
@@ -103,7 +119,7 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
     return () => clearTimeout(t);
   }, [line]);
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const b = brain.current;
     const r = b.rand;
@@ -172,7 +188,10 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
 
     // --- pose the bones ---
     const swing = Math.sin(b.phase) * 0.55 * b.blend;
-    const t = clock.elapsedTime + spec.seed;
+    // keep going while talking, so a clicked villager still waves
+    b.flow = THREE.MathUtils.damp(b.flow, still && !line ? 0 : 1, 3, dt);
+    b.time += dt * b.flow;
+    const t = b.time + spec.seed;
     if (!bones.current && body.current) {
       const get = (n: string) => body.current?.getObjectByName(n) ?? undefined;
       bones.current = {
@@ -214,7 +233,7 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
     b.walking = false;
     b.hop = 1;
     b.faceYaw = Math.atan2(-b.x, CAMERA_Z - b.z); // turn to say hi
-    const lines = spec.lines;
+    const lines = currentTheme() === "dark" && b.rand() < 0.6 ? spec.nightLines : spec.lines;
     setLine(lines[Math.floor(b.rand() * lines.length)]);
   };
 
@@ -222,7 +241,7 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
     <group ref={root}>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]} renderOrder={1}>
         <circleGeometry args={[0.75, 24]} />
-        <meshBasicMaterial map={getBlobTexture()} transparent depthWrite={false} />
+        <meshBasicMaterial ref={shadow} map={getBlobTexture()} transparent depthWrite={false} />
       </mesh>
       <group
         ref={body}

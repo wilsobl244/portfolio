@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // the badge would cover the text in the corner; errors still show up
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

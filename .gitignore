@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# original screenshots that show a login email and customer names
+/source-images/bows-and-glow/
+
+# other people are in this photo, and nobody has said yes to publishing it yet
+/source-images/about/class-award.png
+/source-images/about/old-slide.png
+
+# full screen recording with sound
+/source-images/rig-studio/recording.mkv
