@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { credits, projects, sections, site, type Section } from "@/content/site";
+import { projects, sections, site, type Section } from "@/content/site";
 import { SectionPage } from "./SectionPage";
 import { ThemeButton } from "./ThemeButton";
 import { newJourney } from "./village/journey";
@@ -127,6 +127,8 @@ export default function VillageShell({ hasResume }: { hasResume: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       // an enlarged picture closes itself; otherwise go up one level
       if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      // while writing a message, Escape only leaves the field, so nothing typed is lost
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return e.target.blur();
       if (studyInLink()) closeStudy();
       else goHome();
     };
@@ -171,7 +173,7 @@ export default function VillageShell({ hasResume }: { hasResume: boolean }) {
   const resume = (place: string) =>
     hasResume && (
       <a className={`btn ${place}`} href="/resume.pdf" target="_blank" rel="noreferrer">
-        Resume
+        Résumé
       </a>
     );
 
@@ -242,9 +244,8 @@ export default function VillageShell({ hasResume }: { hasResume: boolean }) {
             <span className="dot">.</span>
           </h1>
           <p className="hero-role">
-            {site.tagline.map((t) => (
-              <span key={t}>{t} </span>
-            ))}
+            <span>{site.tagline[0]}</span>{" "}
+            <span>{site.tagline[1]}</span>
           </p>
           <p className="hero-focus">{site.focus}</p>
           <div className="hero-actions">
@@ -261,13 +262,6 @@ export default function VillageShell({ hasResume }: { hasResume: boolean }) {
           <a className="classic-corner" href="/classic">
             Classic view
           </a>
-          {credits.map((c) => (
-            <p key={c.href} className="credit">
-              Apple: “<a href={c.href} target="_blank" rel="noreferrer">{c.title}</a>” by{" "}
-              <a href={c.authorHref} target="_blank" rel="noreferrer">{c.author}</a>,{" "}
-              <a href={c.licenseHref} target="_blank" rel="noreferrer">{c.license}</a>, {c.note}.
-            </p>
-          ))}
           <button
             className="round pause"
             onClick={() => setPaused(!still)}
@@ -301,7 +295,7 @@ export default function VillageShell({ hasResume }: { hasResume: boolean }) {
           onBack={goHome}
           onOpenStudy={openStudy}
           onCloseStudy={closeStudy}
-          onOpenProjects={() => visit("projects", depth())}
+          onGo={(id) => visit(id, depth() && depth() + 1)}
         />
       )}
     </div>

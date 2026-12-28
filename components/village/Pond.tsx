@@ -2,8 +2,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { Html, useAnimations, useGLTF } from "@react-three/drei";
+import { useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { Spring } from "./beePose";
+import { Quack } from "./Quack";
 import { NIGHT, WHEN, phase } from "./night";
 import { OnPlanet } from "./Props";
 import { PondRocks, pondShore } from "./Rocks";
@@ -120,8 +122,8 @@ function Duck({ still, water }: { still: boolean; water: Water }) {
   const { scene, animations } = useGLTF(DUCK_MODEL, false, true);
   const root = useRef<THREE.Group>(null);
   const { actions } = useAnimations(animations, root);
-  const swim = useRef({ angle: 0.6, speed: 0, ring: 0 });
-  // Counts clicks, so clicking again restarts the bubble's timer.
+  const swim = useRef({ angle: 0.6, speed: 0, ring: 0, squash: new Spring(260, 9) });
+  // Counts clicks, so clicking again quacks again.
   const [quacks, setQuacks] = useState(0);
   const [talking, setTalking] = useState(false);
 
@@ -159,7 +161,7 @@ function Duck({ still, water }: { still: boolean; water: Water }) {
     for (const name of ["Quack", "Wing_Flap"]) {
       actions[name]?.reset().setLoop(THREE.LoopRepeat, 2).play();
     }
-    const t = setTimeout(() => setTalking(false), 2200);
+    const t = setTimeout(() => setTalking(false), 1900);
     return () => clearTimeout(t);
   }, [actions, quacks]);
 
@@ -179,6 +181,8 @@ function Duck({ still, water }: { still: boolean; water: Water }) {
       s.ring = 0;
       water.addRing(root.current.position.x, root.current.position.z, 0.6);
     }
+    const squash = s.squash.to(0, dt);
+    root.current.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
     // The model faces +z; turn it along the circle.
     root.current.rotation.y = -s.angle;
   });
@@ -187,6 +191,7 @@ function Duck({ still, water }: { still: boolean; water: Water }) {
     e.stopPropagation();
     setQuacks((n) => n + 1);
     setTalking(true);
+    swim.current.squash.speed = -7; // ducks down, then springs up
     const p = root.current?.position;
     if (p && !still) water.addRing(p.x, p.z, 1);
   };
@@ -206,11 +211,7 @@ function Duck({ still, water }: { still: boolean; water: Water }) {
         <sphereGeometry args={[0.55, 12, 8]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      {talking && (
-        <Html position={[0, 1.15, 0]} center distanceFactor={9} zIndexRange={[20, 0]}>
-          <div className="speech-bubble">quack!</div>
-        </Html>
-      )}
+      {talking && <Quack count={quacks} y={1} />}
     </group>
   );
 }

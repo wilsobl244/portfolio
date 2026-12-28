@@ -397,7 +397,16 @@ export const GRASS_TUFTS: Placement[] = (() => {
 })();
 
 /** Things villagers walk around. Flowers are small enough to walk through. */
+/** Bee strolls along this line, from her spot by the flowers to the pond. */
+export const BEE_PATH = [
+  { x: 4.55, z: -2.45 },
+  { x: 4.4, z: -0.7 },
+  { x: 4.12, z: 0.36 },
+  { x: 3.84, z: 1.02 },
+];
+
 export const OBSTACLES: Obstacle[] = [
+  ...BEE_PATH.map((p) => ({ ...p, r: 0.7 })),
   { ...POND, r: POND.r + 0.8 },
   ...HOUSES.map((h) => ({ x: h.x, z: h.z, r: 2 * h.size })),
   // nobody stands on a front path, where the camera flies in
@@ -406,6 +415,13 @@ export const OBSTACLES: Obstacle[] = [
   ...SIGNS.map((s) => ({ x: s.x - s.side * s.s, z: s.z + 1.2, r: 1.3 })),
   ...SOLID,
 ];
+
+/** How far a spot is from the nearest solid thing or the edge of the walking area. Below 0 is inside. */
+export function clearance(x: number, z: number) {
+  let room = Math.min(x - WANDER.left, WANDER.right - x, z - WANDER.back, WANDER.front - z);
+  for (const o of OBSTACLES) room = Math.min(room, Math.hypot(o.x - x, o.z - z) - o.r);
+  return room;
+}
 
 export function isBlocked(x: number, z: number, pad = 0.4) {
   if (x < WANDER.left || x > WANDER.right || z < WANDER.back || z > WANDER.front) return true;

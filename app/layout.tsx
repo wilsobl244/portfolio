@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { Nunito } from "next/font/google";
+import { DM_Sans, Nunito, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/components/village/night";
+import { address } from "@/content/address";
 import { sections, site } from "@/content/site";
 
 const nunito = Nunito({
@@ -11,11 +12,16 @@ const nunito = Nunito({
 
 const TITLE = `${site.name} · ${site.tagline.join(" ")}`;
 
+/* Nunito is for speech bubbles, like the village signs. Everything else uses these two. */
+const sans = DM_Sans({ variable: "--font-dm", subsets: ["latin"] });
+const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"] });
+
 export const metadata: Metadata = {
   title: TITLE,
   description: site.description,
-  metadataBase: site.url ? new URL(site.url) : undefined,
-  openGraph: { title: TITLE, description: site.description, type: "website" },
+  metadataBase: new URL(address),
+  alternates: { canonical: "./" },
+  openGraph: { title: TITLE, description: site.description, type: "website", siteName: site.name },
   twitter: { card: "summary_large_image" },
 };
 
@@ -30,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${nunito.variable} h-full antialiased`}
+      className={`${nunito.variable} ${sans.variable} ${serif.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="h-full">

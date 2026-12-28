@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { Html, useGLTF } from "@react-three/drei";
+import { useGLTF } from "@react-three/drei";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import * as THREE from "three";
+import { Bubble, useSay } from "./Bubble";
+import { makeGubby, STEP } from "./gubbyPose";
 import { NIGHT, WHEN, currentTheme, phase } from "./night";
 import { selfLit, setAll, useNight } from "./useNight";
-import { VILLAGER_SCALE, isBlocked, placeOnPlanet, seeded } from "./world";
+import { VILLAGER_SCALE, placeOnPlanet, seeded } from "./world";
+import { wander } from "./wander";
 
 const MODEL = "/models/gubby.glb";
 
@@ -28,6 +31,18 @@ function getBlobTexture() {
   return blobTexture;
 }
 
+/** A soft round shadow on the grass. */
+export function BlobShadow({ size }: { size: number }) {
+  const shadow = useRef<THREE.MeshBasicMaterial>(null);
+  useNight(() => shadow.current?.color.lerpColors(DAY_SHADOW, NIGHT_SHADOW, phase(WHEN.lights)));
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]} renderOrder={1}>
+      <circleGeometry args={[size, 24]} />
+      <meshBasicMaterial ref={shadow} map={getBlobTexture()} transparent depthWrite={false} />
+    </mesh>
+  );
+}
+
 export type VillagerSpec = {
   name: string;
   x: number;
@@ -38,18 +53,9 @@ export type VillagerSpec = {
   nightLines: string[];
 };
 
-type Bones = {
-  leftHip?: THREE.Object3D;
-  rightHip?: THREE.Object3D;
-  leftShoulder?: THREE.Object3D;
-  rightShoulder?: THREE.Object3D;
-  neck?: THREE.Object3D;
-  waist?: THREE.Object3D;
-};
-
-const WALK_SPEED = 1.1; // units per second
+/** Where the speech bubble starts, just above the ears. */
+const HEAD = 1.85;
 const CAMERA_Z = 16.5; // villagers turn towards this point to "look at" you
-const TURN_SPEED = 5;
 const DAY_SHADOW = new THREE.Color("#ffffff");
 const NIGHT_SHADOW = new THREE.Color(NIGHT.gubbyShadow);
 
@@ -57,7 +63,7 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
   const { scene } = useGLTF(MODEL, false, true);
 
   // Each villager needs its own skeleton, so clone with SkeletonUtils.
-  const { model, lit } = useMemo(() => {
+  const { model, lit, pose } = useMemo(() => {
     const model = cloneSkinned(scene);
     const lit: THREE.MeshStandardMaterial[] = [];
     model.traverse((o) => {
@@ -79,20 +85,14 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
         lit.push(selfLit(mat));
       }
     });
-    return { model, lit };
+    // made together with the model, so it can never end up moving an old copy
+    return { model, lit, pose: makeGubby(model) };
   }, [scene]);
 
-  const shadow = useRef<THREE.MeshBasicMaterial>(null);
-  useNight(() => {
-    shadow.current?.color.lerpColors(DAY_SHADOW, NIGHT_SHADOW, phase(WHEN.lights));
-    setAll(lit, "emissiveIntensity", NIGHT.friendGlow * phase(WHEN.lights));
-  }, lit);
+  useNight(() => setAll(lit, "emissiveIntensity", NIGHT.friendGlow * phase(WHEN.lights)), lit);
 
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
-  // Bones are looked up from the rendered model on the first frame.
-  const bones = useRef<Bones | null>(null);
-
   // All wandering state lives in a ref so it never causes re-renders.
   const brain = useRef({
     rand: seeded(spec.seed),
@@ -102,77 +102,30 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
     tx: spec.x,
     tz: spec.z,
     walking: false,
-    wait: 5 + (spec.seed % 3),
-    phase: 0,
+    stuck: 0,
+    wait: 1.5 + (spec.seed % 3),
     time: 0, // drives breathing and looking around; stops when paused
     flow: 0,
-    blend: 0, // 0 = idle pose, 1 = full walk swing
-    hop: 0, // little jump when clicked
+    pace: 0,
+    steps: 0,
+    walk: 0, // 0 = standing, 1 = walking
+    wave: 0,
+    clicked: 9, // seconds since the last click, for the jump
     faceYaw: null as number | null, // direction to turn to while standing still
   });
 
-  const [line, setLine] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!line) return;
-    const t = setTimeout(() => setLine(null), 3200);
-    return () => clearTimeout(t);
-  }, [line]);
+  const [line, speak] = useSay();
+  const shadow = useRef<THREE.Group>(null);
+  /** How high the jump is right now; the speech bubble rides on it. */
+  const air = useRef(0);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const b = brain.current;
-    const r = b.rand;
 
-    if (!still && !line) {
-      if (b.walking) {
-        const dx = b.tx - b.x;
-        const dz = b.tz - b.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.15) {
-          b.walking = false;
-          b.wait = 1.5 + r() * 4;
-          // sometimes stop and look at the visitor
-          b.faceYaw = r() < 0.5 ? Math.atan2(-b.x, CAMERA_Z - b.z) : null;
-        } else {
-          // turn smoothly towards the target, walk forward
-          const want = Math.atan2(dx, dz);
-          let diff = want - b.yaw;
-          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-          b.yaw += diff * Math.min(1, TURN_SPEED * dt);
-          const facing = Math.abs(diff) < 0.6 ? 1 : 0.3;
-          const step = Math.min(dist, WALK_SPEED * dt * facing);
-          const nx = b.x + Math.sin(b.yaw) * step;
-          const nz = b.z + Math.cos(b.yaw) * step;
-          if (isBlocked(nx, nz, 0.2)) {
-            b.walking = false;
-            b.wait = 0.4 + r();
-          } else {
-            b.x = nx;
-            b.z = nz;
-          }
-        }
-      } else {
-        b.wait -= dt;
-        if (b.wait <= 0) {
-          // pick a nearby open spot to stroll to
-          for (let i = 0; i < 12; i++) {
-            const a = r() * Math.PI * 2;
-            const d = 2 + r() * 5;
-            const tx = b.x + Math.sin(a) * d;
-            const tz = b.z + Math.cos(a) * d;
-            if (!isBlocked(tx, tz)) {
-              b.tx = tx;
-              b.tz = tz;
-              b.walking = true;
-              b.faceYaw = null;
-              break;
-            }
-          }
-          if (!b.walking) b.wait = 0.5;
-        }
-      }
-    }
+    const from = { x: b.x, z: b.z, yaw: b.yaw };
+    if (!still && !line) wander(b, dt);
+    else b.pace = 0;
 
     const moving = b.walking && !still && !line;
     if (!moving && b.faceYaw !== null) {
@@ -180,69 +133,40 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       b.yaw += diff * Math.min(1, 4 * dt);
     }
-    b.blend = THREE.MathUtils.damp(b.blend, moving ? 1 : 0, 8, dt);
-    b.phase += dt * 9 * b.blend;
-    b.hop = Math.max(0, b.hop - dt * 2.5);
-
-    if (root.current) placeOnPlanet(root.current, b.x, b.z, b.yaw);
-
-    // --- pose the bones ---
-    const swing = Math.sin(b.phase) * 0.55 * b.blend;
+    // steps follow the ground really covered, so the feet don't slide; turning on the spot takes little hops
+    const covered = Math.hypot(b.x - from.x, b.z - from.z);
+    const spin = Math.abs(b.yaw - from.yaw) / Math.max(dt, 0.001);
+    const pace = THREE.MathUtils.clamp(covered / Math.max(dt, 0.001) / 0.7, 0, 1);
+    const shuffle = THREE.MathUtils.clamp(spin / 2.2, 0, 1) * (1 - pace);
+    b.walk = THREE.MathUtils.damp(b.walk, Math.max(pace, shuffle * 0.6), 10, dt);
+    b.steps += covered / STEP + shuffle * 2.6 * dt;
+    b.clicked += dt;
     // keep going while talking, so a clicked villager still waves
     b.flow = THREE.MathUtils.damp(b.flow, still && !line ? 0 : 1, 3, dt);
     b.time += dt * b.flow;
-    const t = b.time + spec.seed;
-    if (!bones.current && body.current) {
-      const get = (n: string) => body.current?.getObjectByName(n) ?? undefined;
-      bones.current = {
-        leftHip: get("LeftHip"),
-        rightHip: get("RightHip"),
-        leftShoulder: get("LeftShoulder"),
-        rightShoulder: get("RightShoulder"),
-        neck: get("Neck"),
-        waist: get("Waist"),
-      };
-    }
-    const { leftHip, rightHip, leftShoulder, rightShoulder, neck, waist } = bones.current ?? {};
-    if (leftHip) leftHip.rotation.x = swing;
-    if (rightHip) rightHip.rotation.x = -swing;
-    if (leftShoulder) {
-      leftShoulder.rotation.x = -swing * 0.8;
-      leftShoulder.rotation.z = line ? -0.4 - Math.sin(t * 14) * 0.35 : 0; // wave
-    }
-    if (rightShoulder) rightShoulder.rotation.x = swing * 0.8;
-    if (waist) waist.rotation.y = Math.sin(b.phase) * 0.08 * b.blend;
-    if (neck) {
-      // idle: gentle look-around; walking: slight bob
-      neck.rotation.y = (1 - b.blend) * Math.sin(t * 0.5) * 0.25;
-      neck.rotation.z = Math.sin(t * 1.3) * 0.04;
-    }
+    b.wave = THREE.MathUtils.damp(b.wave, line ? 1 : 0, 9, dt);
 
-    if (body.current) {
-      const bob = Math.abs(Math.sin(b.phase)) * 0.25 * b.blend;
-      const breathe = Math.sin(t * 2) * 0.03 * (1 - b.blend);
-      const hop = Math.sin(b.hop * Math.PI) * 1.2;
-      body.current.position.y = bob + hop;
-      body.current.scale.set(1 - breathe * 0.5, 1 + breathe, 1 - breathe * 0.5);
-    }
-  });
+    if (root.current) placeOnPlanet(root.current, b.x, b.z, b.yaw);
+    if (!body.current) return;
+    air.current = pose(body.current, { ...b, time: b.time + spec.seed }, dt);
+    shadow.current?.scale.setScalar(1 - air.current * 0.35);
+  }, -2);
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     const b = brain.current;
     b.walking = false;
-    b.hop = 1;
+    if (b.clicked > 1.1) b.clicked = 0;
     b.faceYaw = Math.atan2(-b.x, CAMERA_Z - b.z); // turn to say hi
     const lines = currentTheme() === "dark" && b.rand() < 0.6 ? spec.nightLines : spec.lines;
-    setLine(lines[Math.floor(b.rand() * lines.length)]);
+    speak(lines[Math.floor(b.rand() * lines.length)]);
   };
 
   return (
     <group ref={root}>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]} renderOrder={1}>
-        <circleGeometry args={[0.75, 24]} />
-        <meshBasicMaterial ref={shadow} map={getBlobTexture()} transparent depthWrite={false} />
-      </mesh>
+      <group ref={shadow}>
+        <BlobShadow size={0.75} />
+      </group>
       <group
         ref={body}
         onClick={onClick}
@@ -258,14 +182,7 @@ export function Villager({ spec, still }: { spec: VillagerSpec; still: boolean }
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       </group>
-      {line && (
-        <Html position={[0, 2.4, 0]} center distanceFactor={9} zIndexRange={[20, 0]}>
-          <div className="speech-bubble">
-            <span className="speech-name">{spec.name}</span>
-            {line}
-          </div>
-        </Html>
-      )}
+      <Bubble say={line} name={spec.name} tone="berry" y={HEAD} air={air} still={still} />
     </group>
   );
 }

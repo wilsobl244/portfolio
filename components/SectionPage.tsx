@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { about, contact, emptyRoom, projectsIntro, sections, site, type Section } from "@/content/site";
-import { Awards, BeyondCode, ContactCards, contactLinks, Education, OpenTo, Portrait, Resume, Skills } from "./Profile";
-import { CaseStudyPage, CreativeWork, ProjectCards } from "./Projects";
+import { useEffect, useRef, type ReactNode } from "react";
+import { about, projectsIntro, projectsTitle, sections, site, type Section } from "@/content/site";
+import { Reveal } from "./classic/Reveal";
+import { Go } from "./Go";
+import { Facts, Hello, Portrait, Pursuits, Swash } from "./Profile";
+import { AllProjects, Arrow, CaseStudyPage, MoreProjects } from "./Projects";
+import { Showcases } from "./Showcases";
 import { ThemeButton } from "./ThemeButton";
+import "@/app/classic/classic.css";
 
-/** The room behind a front door: a full-screen page for one section. */
+/** The room behind a front door: a full-screen page for one section, built like the classic
+    portfolio but in the colours of its own cottage (see .room-about and friends in globals.css). */
 export function SectionPage({
   id,
   study,
@@ -16,7 +21,7 @@ export function SectionPage({
   onBack,
   onOpenStudy,
   onCloseStudy,
-  onOpenProjects,
+  onGo,
 }: {
   id: Section["id"];
   /** The project whose case study is open, in the projects room. */
@@ -28,15 +33,17 @@ export function SectionPage({
   onBack: () => void;
   onOpenStudy: (slug: string) => void;
   onCloseStudy: () => void;
-  onOpenProjects: () => void;
+  /** Straight to another page, without passing the village. */
+  onGo: (id: Section["id"]) => void;
 }) {
+  const next = sections[(sections.findIndex((s) => s.id === id) + 1) % sections.length];
   const ref = useRef<HTMLElement>(null);
   const lastStudy = useRef<string | null>(null);
   const shownStudy = id === "projects" ? study : null;
 
   useEffect(() => {
     if (!open || !ref.current) return;
-    // back in the list: return to the card that was opened
+    // back in the list: return to the project that was opened
     const from = !shownStudy && lastStudy.current;
     const card = from && ref.current.querySelector<HTMLElement>(`[data-study="${from}"]`);
     lastStudy.current = shownStudy;
@@ -49,6 +56,8 @@ export function SectionPage({
     }
   }, [open, shownStudy]);
 
+  const kicker = <p className="kicker">{sections.find((s) => s.id === id)!.cottage}</p>;
+
   return (
     <main
       ref={ref}
@@ -57,122 +66,188 @@ export function SectionPage({
       inert={!open}
       aria-labelledby="room-title"
     >
-      <div className="awning" aria-hidden />
-      <div className="room-inner">
-        <div className="room-bar">
-          <button className="btn back" onClick={onBack}>
-            <span aria-hidden>←</span> Back to village
-          </button>
-          <ThemeButton still={still} />
+      <div className="scallops" aria-hidden />
+      <header className="classic-bar">
+        <div className="classic-inner">
+          <p className="wordmark">
+            {site.wordmark}
+            <span className="dot">.</span>
+          </p>
+          <nav aria-label="Pages">
+            {sections.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                aria-current={s.id === id ? "page" : undefined}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey) return; // open in a new tab as usual
+                  e.preventDefault();
+                  if (s.id !== id) onGo(s.id);
+                  else if (shownStudy) onCloseStudy();
+                }}
+              >
+                {s.menu}
+              </a>
+            ))}
+            {hasResume && (
+              <a href="/resume.pdf" target="_blank" rel="noreferrer">
+                Résumé
+              </a>
+            )}
+          </nav>
+          <div className="classic-tools">
+            <ThemeButton still={still} />
+            <button className="to-village back" onClick={onBack}>
+              <span aria-hidden>←</span> Back to village
+            </button>
+          </div>
         </div>
+      </header>
+
+      <div className="room-content">
         {shownStudy ? (
-          <CaseStudyPage key={shownStudy} slug={shownStudy} still={still} onClose={onCloseStudy} />
+          <div className="classic-inner study-page">
+            <AllProjects className="up" onClose={onCloseStudy} />
+            <CaseStudyPage key={shownStudy} slug={shownStudy} still={still} onClose={onCloseStudy} />
+          </div>
         ) : (
-          <div className="view">
-            {id === "about" && <About hasResume={hasResume} onOpenProjects={onOpenProjects} />}
+          <>
+            {id === "about" && <About kicker={kicker} hasResume={hasResume} onOpenProjects={() => onGo("projects")} onBack={onBack} />}
             {id === "projects" && (
               <>
-                <Title id="projects" />
-                <p className="lead">{projectsIntro}</p>
-                <ProjectCards onOpen={onOpenStudy} onVillage={onBack} />
-                <CreativeWork />
+                <header className="door-band">
+                  <div className="classic-inner projects-head">
+                    <div data-reveal-group>
+                      {kicker}
+                      <h1 id="room-title">
+                        {projectsTitle[0]}{" "}
+                        <span className="no-break">
+                          <em>
+                            {projectsTitle[1]}
+                            <Swash />
+                          </em>
+                          .
+                        </span>
+                      </h1>
+                      <p>{projectsIntro}</p>
+                    </div>
+                    <BandClouds />
+                  </div>
+                </header>
+                <Showcases
+                  headings={["h2", "h3"]}
+                  study={(p) => (
+                    <a
+                      className="cta-btn"
+                      href={`#projects/${p.slug}`}
+                      data-study={p.slug}
+                      aria-label={`${p.title}: view case study`}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey) return; // open in a new tab as usual
+                        e.preventDefault();
+                        onOpenStudy(p.slug);
+                      }}
+                    >
+                      <span>View case study</span> <Go />
+                    </a>
+                  )}
+                />
+                <div className="classic-inner projects-list" data-reveal-group>
+                  <MoreProjects onVillage={onBack} />
+                </div>
               </>
             )}
-            {id === "contact" && <Contact hasResume={hasResume} onOpenProjects={onOpenProjects} />}
-          </div>
+            {id === "contact" && <Hello resume={hasResume} kicker={kicker} />}
+            <Reveal />
+          </>
         )}
       </div>
+
+      <footer className="classic-foot">
+        <div className="classic-inner">
+          <p className="wordmark">
+            {site.wordmark}
+            <span className="dot">.</span>
+          </p>
+          <p>{site.tagline.join(" ")}</p>
+          <button className="foot-next" onClick={() => onGo(next.id)}>
+            Next: {next.title} <Go />
+          </button>
+        </div>
+      </footer>
     </main>
   );
 }
 
-const titleOf = (id: Section["id"]) => sections.find((s) => s.id === id)!.title;
-
-/** The duck from the pond, with a little speech bubble. */
-function Duck() {
+function BandClouds() {
   return (
-    <div className="friend" aria-hidden>
-      <p>quack!</p>
-      {/* eslint-disable-next-line @next/next/no-img-element -- already small */}
-      <img src="/village-duck.webp" alt="" width={507} height={440} />
-    </div>
+    <svg className="band-clouds" viewBox="0 0 450 125" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M116 125c0-28 22-46 50-42 4-22 28-36 54-30C232 20 258 0 288 0s58 18 68 48c26-8 50 4 56 27 22 2 36 22 38 50z"
+      />
+      <path fill="currentColor" d="M0 125c10-20 28-27 44-23 6-20 28-32 50-30s38 14 44 28c20-6 44 4 54 25z" />
+    </svg>
   );
 }
 
-function Title({ id }: { id: Section["id"] }) {
-  return (
-    <h1 id="room-title">
-      {titleOf(id)}
-      <span className="dot">.</span>
-    </h1>
-  );
-}
-
-function Empty({ onOpenProjects }: { onOpenProjects: () => void }) {
-  return (
-    <div className="card empty">
-      <p>{emptyRoom}</p>
-      <button className="btn btn-main" onClick={onOpenProjects}>
-        See my projects <span aria-hidden>→</span>
-      </button>
-    </div>
-  );
-}
-
-function About({ hasResume, onOpenProjects }: { hasResume: boolean; onOpenProjects: () => void }) {
+function About({
+  kicker,
+  hasResume,
+  onOpenProjects,
+  onBack,
+}: {
+  kicker: ReactNode;
+  hasResume: boolean;
+  onOpenProjects: () => void;
+  onBack: () => void;
+}) {
   return (
     <>
-      <header className="intro">
-        <div>
-          <h1 id="room-title">{about.greeting}</h1>
-          <p className="brand">{site.tagline.join(" ")}</p>
-          <p className="lead">{about.title}</p>
-          <div className="prose">
+      <header className="about-band door-band">
+        <div className="classic-inner">
+          <div className="about-photo" data-reveal="picture">
+            <Portrait />
+            {/* eslint-disable-next-line @next/next/no-img-element -- already small */}
+            <img className="me-gubby" src="/village-gubby.webp" alt="" width={255} height={440} />
+          </div>
+          <div className="about-words" data-reveal-group>
+            {kicker}
+            <h1 id="room-title">
+              Hi, I’m{" "}
+              <span className="no-break">
+                <em>
+                  {site.name.split(" ")[0]}
+                  <Swash />
+                </em>
+                !
+              </span>
+            </h1>
+            <p className="about-lead">{about.title}</p>
             {about.paragraphs.map((p) => (
               <p key={p}>{p}</p>
             ))}
+            <div className="showcase-links">
+              <button className="cta-btn" onClick={onOpenProjects}>
+                <span>See my projects</span> <Go />
+              </button>
+              {hasResume && (
+                <a className="line-link" href="/resume.pdf" target="_blank" rel="noreferrer">
+                  View résumé <Arrow />
+                </a>
+              )}
+            </div>
           </div>
-          <div className="actions">
-            {hasResume && <Resume />}
-            <button className={`btn ${hasResume ? "" : "btn-main"}`} onClick={onOpenProjects}>
-              See my projects <span aria-hidden>→</span>
-            </button>
-          </div>
-        </div>
-        <div className="me">
-          <Portrait />
-          {/* eslint-disable-next-line @next/next/no-img-element -- already small */}
-          <img className="me-gubby" src="/village-gubby.webp" alt="" width={255} height={440} />
         </div>
       </header>
-      <BeyondCode />
-      <Skills />
-      <Education />
-      <Awards />
-    </>
-  );
-}
-
-function Contact({ hasResume, onOpenProjects }: { hasResume: boolean; onOpenProjects: () => void }) {
-  if (!contactLinks.length && !hasResume) {
-    return (
-      <>
-        <Title id="contact" />
-        <Empty onOpenProjects={onOpenProjects} />
-      </>
-    );
-  }
-  return (
-    <>
-      <header className="intro">
-        <div>
-          <Title id="contact" />
-          <p className="lead">{contact.message}</p>
-          <ContactCards hasResume={hasResume} />
-        </div>
-        <Duck />
-      </header>
-      <OpenTo />
+      <Facts />
+      <Pursuits
+        village={(text) => (
+          <button className="line-link" onClick={onBack}>
+            {text}
+          </button>
+        )}
+      />
     </>
   );
 }

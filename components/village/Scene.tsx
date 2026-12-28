@@ -12,6 +12,7 @@ import { Plants } from "./Plants";
 import { Lights, NightLights } from "./NightLights";
 import { NightSky } from "./NightSky";
 import { Pond } from "./Pond";
+import { PondAngler } from "./PondAngler";
 import { Rocks } from "./Rocks";
 import { Smoke } from "./Smoke";
 import { Villager } from "./Villager";
@@ -63,6 +64,9 @@ export default function Scene({
       <Suspense fallback={null}>
         <Planet />
         <Pond still={still} />
+        <Suspense fallback={null}>
+          <PondAngler still={still} />
+        </Suspense>
         <Paths />
         <Plants />
         <Houses still={still} journeyRef={journeyRef} onOpen={onOpenSection} />

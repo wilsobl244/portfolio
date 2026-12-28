@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { creativeWork, projects, type CaseStudy, type Project, type Shot } from "@/content/site";
-import { VillageLink } from "./VillageLink";
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
+import { creativeWork, projects, type CaseStudy, type Demo, type Project, type Shot } from "@/content/site";
 
 export function Tags({ list, label }: { list: string[]; label: string }) {
   if (!list.length) return null;
@@ -16,31 +15,27 @@ export function Tags({ list, label }: { list: string[]; label: string }) {
   );
 }
 
-function Links({ project: p, brief, children }: { project: Project; brief?: boolean; children?: ReactNode }) {
-  if (!children && !p.live && !p.code) return null;
+export const Arrow = () => (
+  <svg className="out" viewBox="0 0 24 24" aria-hidden>
+    <path d="M6 18 18 6M8.500 6H18v9.500" />
+  </svg>
+);
+
+function Code({ project: p }: { project: Project }) {
+  if (!p.code) return null;
   return (
-    <>
-      <div className="actions">
-        {children}
-        {p.live && (
-          <a
-            className={`btn ${children ? "" : "btn-main"}`}
-            href={p.live}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`${p.title}: live site`}
-          >
-            Live site
-          </a>
-        )}
-        {p.code && !brief && (
-          <a className="btn" href={p.code} target="_blank" rel="noreferrer" aria-label={`${p.title}: source code`}>
-            Source code
-          </a>
-        )}
-      </div>
-      {p.live && p.liveNote && <p className="fine">{p.liveNote}</p>}
-    </>
+    <a className="btn btn-code" href={p.code} target="_blank" rel="noreferrer" aria-label={`${p.title}: code on GitHub`}>
+      GitHub <Arrow />
+    </a>
+  );
+}
+
+export function Live({ project: p, className = "btn btn-code" }: { project: Project; className?: string }) {
+  if (!p.live) return null;
+  return (
+    <a className={className} href={p.live} target="_blank" rel="noreferrer" aria-label={`${p.title}: open the live app`}>
+      Live app <Arrow />
+    </a>
   );
 }
 
@@ -63,116 +58,66 @@ function Frame({ children }: { children: ReactNode }) {
 /* Pictures are already small and sized for their place, so plain <img> is fine. */
 /* eslint-disable @next/next/no-img-element */
 
-function Cover({ project: p, framed }: { project: Project; framed: boolean }) {
+function Cover({ project: p }: { project: Project }) {
   if (!p.image) return null;
-  const picture = (
-    <>
-      <img className={p.imageNight && "by-day"} src={p.image} alt={p.imageAlt ?? ""} width={1200} height={framed ? 621 : 750} loading="lazy" />
-      {p.imageNight && (
-        <img className="by-night" src={p.imageNight} alt={p.imageAlt ?? ""} width={1200} height={750} loading="lazy" />
-      )}
-    </>
-  );
-  return framed ? <Frame>{picture}</Frame> : picture;
-}
-
-/**
- * All projects as cards, the first one large. In the village the cards open
- * inside the same room; in the classic portfolio they are ordinary links.
- */
-export function ProjectCards({
-  onOpen,
-  onVillage,
-}: {
-  onOpen?: (slug: string) => void;
-  onVillage?: () => void;
-}) {
-  const Title = onOpen ? "h2" : "h3";
   return (
-    <div className="projects">
-      {projects.map((p, i) => {
-        const button = `btn ${i === 0 ? "btn-main" : ""}`;
-        const label = `${p.title}: view case study`;
-        const text = (
-          <>
-            View case study <span aria-hidden>→</span>
-          </>
-        );
-        return (
-          <article key={p.slug} className={`card project ${i === 0 ? "is-featured" : ""}`}>
-            <div className="project-cover">
-              <Cover project={p} framed={i === 0} />
-            </div>
-            <div className="project-text">
-              <Title className="project-title">{p.title}</Title>
-              <p className="meta">{p.meta.join(" · ")}</p>
-              <p>{p.blurb}</p>
-              <Tags list={p.tags} label="Made with" />
-              <Links project={p} brief={!!p.study}>
-                {p.study &&
-                  (onOpen ? (
-                    <a
-                      className={button}
-                      href={`#projects/${p.slug}`}
-                      data-study={p.slug}
-                      aria-label={label}
-                      onClick={(e) => {
-                        if (e.metaKey || e.ctrlKey || e.shiftKey) return; // open in a new tab as usual
-                        e.preventDefault();
-                        onOpen(p.slug);
-                      }}
-                    >
-                      {text}
-                    </a>
-                  ) : (
-                    <Link className={button} href={`/classic/projects/${p.slug}`} aria-label={label}>
-                      {text}
-                    </Link>
-                  ))}
-                {p.slug === "village" &&
-                  (onVillage ? (
-                    <button className="btn" onClick={onVillage}>
-                      Explore the village
-                    </button>
-                  ) : (
-                    <VillageLink className="btn">
-                      Visit the village
-                    </VillageLink>
-                  ))}
-              </Links>
-            </div>
-          </article>
-        );
-      })}
+    <div className="project-cover">
+      <img className={p.imageNight && "by-day"} src={p.image} alt={p.imageAlt ?? ""} width={1200} height={620} loading="lazy" />
+      {p.imageNight && (
+        <img className="by-night" src={p.imageNight} alt={p.imageAlt ?? ""} width={1200} height={620} loading="lazy" />
+      )}
     </div>
   );
 }
 
-export function CreativeWork() {
-  const w = creativeWork;
+/** Below the big project sections on the village's Projects page. */
+export function MoreProjects({ onVillage }: { onVillage: () => void }) {
   return (
-    <section className="block" id="creative">
-      <h2>Creative work</h2>
-      <div className="card creative">
-        <img src={w.image} alt={w.imageAlt} width={720} height={540} loading="lazy" />
-        <div>
-          <h3>{w.title}</h3>
-          <p>{w.text}</p>
-          {w.shop && (
-            <div className="actions">
-              <a className="btn" href={w.shop} target="_blank" rel="noreferrer">
-                Visit the shop
-              </a>
-            </div>
-          )}
-        </div>
+    <>
+      <h2 className="more-title">More to explore</h2>
+      <div className="more">
+        {projects
+          .filter((p) => !p.study)
+          .map((p) => (
+            <article key={p.slug} className="project is-wide">
+              <Cover project={p} />
+              <div className="project-text">
+                <h3 className="project-title">{p.title}</h3>
+                <p className="meta">{p.meta.join(" · ")}</p>
+                <p>{p.blurb}</p>
+                <Tags list={p.tags} label="Made with" />
+                <div className="project-links">
+                  <button className="text-link" onClick={onVillage}>
+                    Explore village <Arrow />
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        <article className="project is-wide">
+          <div className="project-cover is-art">
+            <img src={creativeWork.image} alt={creativeWork.imageAlt} width={720} height={540} loading="lazy" />
+          </div>
+          <div className="project-text">
+            <h3 className="project-title">{creativeWork.title}</h3>
+            <p className="meta">{creativeWork.meta}</p>
+            <p>{creativeWork.text}</p>
+            {creativeWork.shop && (
+              <div className="project-links">
+                <a className="text-link" href={creativeWork.shop} target="_blank" rel="noreferrer">
+                  Visit the shop <Arrow />
+                </a>
+              </div>
+            )}
+          </div>
+        </article>
       </div>
-    </section>
+    </>
   );
 }
 
 /** Back to the list: a step up in the village's room, or a link in the classic portfolio. */
-function AllProjects({ className, onClose }: { className: string; onClose?: () => void }) {
+export function AllProjects({ className, onClose }: { className: string; onClose?: () => void }) {
   const text = (
     <>
       <span aria-hidden>←</span> All projects
@@ -201,7 +146,7 @@ function ShotButton({ shot, first, onOpen }: { shot: Shot; first?: boolean; onOp
             alt={shot.alt}
             width={shot.width}
             height={shot.height}
-            loading={first ? "eager" : "lazy"}
+            loading={first ? "eager" : "lazy"} style={{ aspectRatio: Math.max(1.6, shot.width / shot.height) }}
           />
         </Frame>
       </button>
@@ -211,7 +156,7 @@ function ShotButton({ shot, first, onOpen }: { shot: Shot; first?: boolean; onOp
 }
 
 /** Plays by itself like a GIF, but can be paused, and stays still for anyone who prefers that. */
-function Demo({ demo, still }: { demo: NonNullable<CaseStudy["demo"]>; still?: boolean }) {
+function Clip({ demo, still }: { demo: Demo; still?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -219,7 +164,7 @@ function Demo({ demo, still }: { demo: NonNullable<CaseStudy["demo"]>; still?: b
     else ref.current?.play().catch(() => {}); // blocked by the browser: the button still works
   }, [still]);
   return (
-    <figure className="shot demo">
+    <figure className="shot demo" style={{ "--clip": `${demo.width}px` } as CSSProperties}>
       <Frame>
         <video
           ref={ref}
@@ -238,7 +183,7 @@ function Demo({ demo, still }: { demo: NonNullable<CaseStudy["demo"]>; still?: b
         <button
           className="round"
           onClick={() => (playing ? ref.current?.pause() : ref.current?.play().catch(() => {}))}
-          aria-label={playing ? "Pause the demo" : "Play the demo"}
+          aria-label={playing ? `Pause: ${demo.caption}` : `Play: ${demo.caption}`}
         >
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d={playing ? "M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" : "M8 5l11 7-11 7z"} fill="currentColor" />
@@ -308,38 +253,58 @@ const List = ({ items }: { items: string[] }) => (
   </ul>
 );
 
-export function CaseStudyPage({ slug, still, onClose }: { slug: string; still?: boolean; onClose?: () => void }) {
+/** `classic` is the version for the classic portfolio, which also links to live apps. */
+export function CaseStudyPage({
+  slug,
+  still,
+  classic,
+  onClose,
+}: {
+  slug: string;
+  still?: boolean;
+  classic?: boolean;
+  onClose?: () => void;
+}) {
   const project = projects.find((p) => p.slug === slug)!;
   const s: CaseStudy = project.study!;
   const shots = s.shots ?? [];
+  const demos = s.demos ?? [];
   const [open, setOpen] = useState<number | null>(null);
 
   return (
     <article className="view study">
-      <AllProjects className="up" onClose={onClose} />
-      <h1 id="room-title">
-        {project.title}
-        <span className="dot">.</span>
-      </h1>
-      {s.overview.map((p) => (
-        <p key={p} className="lead">
-          {p}
-        </p>
-      ))}
-      <Links project={project} />
+      {!onClose && <AllProjects className="up" />}
+      <header className="study-head">
+        <div>
+          <h1 id="room-title">
+            {project.title}
+            <span className="dot">.</span>
+          </h1>
+          {s.overview.map((p) => (
+            <p key={p} className="lead">
+              {p}
+            </p>
+          ))}
+          {s.credit && <p className="credit-note">{s.credit}</p>}
+          {(project.code || (classic && project.live)) && (
+            <div className="actions">
+              {classic && <Live project={project} className="btn btn-main" />}
+              <Code project={project} />
+            </div>
+          )}
+        </div>
+        <dl className={`facts tint-${project.tint}`}>
+          {s.facts.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </header>
 
-      <dl className="facts">
-        {s.facts.map((f) => (
-          <div key={f.label}>
-            <dt>{f.label}</dt>
-            <dd>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {s.credit && <p className="credit-note">{s.credit}</p>}
-
-      {s.demo && <Demo demo={s.demo} still={still} />}
-      {!s.demo && shots[0] && <ShotButton shot={shots[0]} first onOpen={() => setOpen(0)} />}
+      {demos[0] && <Clip demo={demos[0]} still={still} />}
+      {!demos[0] && shots[0] && <ShotButton shot={shots[0]} first onOpen={() => setOpen(0)} />}
 
       {s.problem && (
         <div className="pair block">
@@ -380,7 +345,11 @@ export function CaseStudyPage({ slug, still, onClose }: { slug: string; still?: 
                 <h3>{f.title}</h3>
                 <p>{f.text}</p>
               </div>
-              <ShotButton shot={shots[f.shot]} onOpen={() => setOpen(f.shot)} />
+              {f.demo !== undefined ? (
+                <Clip demo={demos[f.demo]} still={still} />
+              ) : (
+                <ShotButton shot={shots[f.shot]} onOpen={() => setOpen(f.shot)} />
+              )}
             </div>
           ))}
           {s.alsoIncludes && (
@@ -454,7 +423,7 @@ export function CaseStudyPage({ slug, still, onClose }: { slug: string; still?: 
         <div className="pair block">
           {s.technical && (
             <section>
-              <h2>{s.pipeline ? "Architecture" : "How it's built"}</h2>
+              <h2>{s.pipeline ? "Architecture" : "How it’s built"}</h2>
               {s.pipeline && (
                 <ol className="pipeline">
                   {s.pipeline.map((x) => (
@@ -469,7 +438,7 @@ export function CaseStudyPage({ slug, still, onClose }: { slug: string; still?: 
           )}
           {s.next && (
             <section>
-              <h2>What&apos;s next</h2>
+              <h2>What’s next</h2>
               <List items={s.next} />
             </section>
           )}
@@ -490,9 +459,8 @@ export function CaseStudyPage({ slug, still, onClose }: { slug: string; still?: 
 
       {s.note && <p className="fine note">{s.note}</p>}
       <div className="study-end">
-        <Links project={project}>
-          <AllProjects className="btn btn-main" onClose={onClose} />
-        </Links>
+        <AllProjects className="btn btn-main" onClose={onClose} />
+        <Code project={project} />
       </div>
 
       {open !== null && <Viewer shots={shots} index={open} onMove={setOpen} onClose={() => setOpen(null)} />}

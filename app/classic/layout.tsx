@@ -1,41 +1,21 @@
-import Link from "next/link";
-import { ThemeButton } from "@/components/ThemeButton";
-import { VillageLink } from "@/components/VillageLink";
+import { Nav } from "@/components/classic/Nav";
 import { site } from "@/content/site";
+import "./classic.css";
 
-/* The classic portfolio: the same facts as the village on ordinary, fast pages.
-   Links to the village use VillageLink, so nothing
-   3D is ever fetched here. */
+/* The classic portfolio: one scrolling page, plus a page of its own for every case study.
+   The village itself is never fetched here. */
 export default function ClassicLayout({ children }: LayoutProps<"/classic">) {
   return (
-    <div className="classic">
-      <header className="classic-bar">
-        <div className="classic-inner">
-          <Link className="wordmark" href="/classic" aria-label={`${site.name}, start of the page`}>
-            {site.wordmark}
-            <span className="dot">.</span>
-          </Link>
-          <nav aria-label="Sections">
-            <Link href="/classic#projects">Projects</Link>
-            <Link href="/classic#skills">Skills</Link>
-            <Link href="/classic#education">Education</Link>
-            <Link href="/classic#contact">Contact</Link>
-          </nav>
-          <div className="classic-tools">
-            <VillageLink className="btn">
-              Visit the village
-            </VillageLink>
-            <ThemeButton still />
-          </div>
-        </div>
-      </header>
-      <main className="classic-inner">{children}</main>
+    <div className="classic" id="top">
+      <Nav />
+      <main>{children}</main>
       <footer className="classic-foot">
         <div className="classic-inner">
-          <p>
-            {site.name}. {site.tagline.join(" ")}
+          <p className="wordmark">
+            {site.wordmark}
+            <span className="dot">.</span>
           </p>
-          <VillageLink>Visit the 3D village</VillageLink>
+          <p>Full-stack developer · Creative technologist · Corpus Christi, TX</p>
         </div>
       </footer>
     </div>

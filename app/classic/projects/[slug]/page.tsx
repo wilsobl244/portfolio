@@ -20,5 +20,9 @@ export async function generateMetadata({ params }: PageProps<"/classic/projects/
 export default async function ClassicStudy({ params }: PageProps<"/classic/projects/[slug]">) {
   const project = find((await params).slug);
   if (!project) notFound();
-  return <CaseStudyPage slug={project.slug} />;
+  return (
+    <div className="classic-inner study-page">
+      <CaseStudyPage slug={project.slug} classic />
+    </div>
+  );
 }

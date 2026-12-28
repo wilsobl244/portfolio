@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Instances } from "./Instances";
 import {
   APPLE_TREES,
@@ -16,10 +17,10 @@ import {
   type Placement,
 } from "./world";
 
-const TREE = "/models/tree.glb";
-const BUSH = "/models/bush.glb";
-const FLOWER = "/models/flower.glb";
-const APPLE = "/models/apple.glb"; // by pixelatedcrown, credited in content/site.ts
+export const TREE = "/models/tree.glb";
+export const BUSH = "/models/bush.glb";
+export const FLOWER = "/models/flower.glb";
+const APPLE = "/models/cute_apple.glb";
 
 /** Where the camera stands, so blossoms and apples end up on the side you see. */
 const CAMERA = { x: 0, z: 16.5 };
@@ -61,15 +62,15 @@ function placementMatrix(p: Placement) {
 /** Which placement colour each named part of a model takes. */
 type Tint = Partial<Record<string, (p: Placement) => string>>;
 
-const TREE_TINT: Tint = { Pastel_Canopy: (p) => p.color ?? "#ffffff" };
-const FLOWER_TINT: Tint = { Vanilla_Petals: (p) => p.color ?? "#ffffff" };
-const BUSH_TINT: Tint = { Pastel_Bush: (p) => p.color ?? "#ffffff" };
+export const TREE_TINT: Tint = { Pastel_Canopy: (p) => p.color ?? "#ffffff" };
+export const FLOWER_TINT: Tint = { Vanilla_Petals: (p) => p.color ?? "#ffffff" };
+export const BUSH_TINT: Tint = { Pastel_Bush: (p) => p.color ?? "#ffffff" };
 /** The bush model's own tiny flowers; Decorations adds fewer, bigger ones. */
-const BUSH_HIDE = ["Cream_Flower_Petals", "Butter_Yellow_Centers"];
+export const BUSH_HIDE = ["Cream_Flower_Petals", "Butter_Yellow_Centers"];
 const NOTHING: string[] = [];
 
 /** Draws one model many times (one draw call per part, not per copy). */
-function InstancedModel({
+export function InstancedModel({
   url,
   items,
   tint,
@@ -117,14 +118,14 @@ function InstancedModel({
 /** A spot on a plant: degrees to the right of the camera's side, and degrees up. */
 type Spot = [around: number, up: number];
 
-const BUSH_SPOTS: Spot[] = [[-66, 20], [-26, 42], [8, 14], [36, 50], [68, 20]];
+export const BUSH_SPOTS: Spot[] = [[-66, 20], [-26, 42], [8, 14], [36, 50], [68, 20]];
 /** One hand-picked arrangement per apple tree, so they don't look copied. */
 const APPLE_SPOTS: Spot[][] = [
   [[-50, 4], [-27, -27], [6, -8], [31, -33], [49, 12]],
   [[-44, -22], [-14, 12], [9, -28], [47, -10]],
 ];
 /** Evenly spread over the side of the canopy that faces the camera. */
-const CHERRY_SPOTS: Spot[] = [
+export const CHERRY_SPOTS: Spot[] = [
   [-75, 0], [-45, 0], [-15, 0], [15, 0], [45, 0], [75, 0],
   [-62, 26], [-31, 26], [0, 26], [31, 26], [62, 26],
   [-52, 54], [0, 54], [52, 54],
@@ -175,11 +176,11 @@ function blossomGeometry() {
   return new THREE.ShapeGeometry(s);
 }
 
-const CHERRY_COLOR = (_: Placement, i: number) => (i % 4 === 3 ? "#ff9dbd" : "#fff5f8");
-const BUSH_COLOR = (p: Placement) => p.accent ?? "#ffffff";
+export const CHERRY_COLOR = (_: Placement, i: number) => (i % 4 === 3 ? "#ff9dbd" : "#fff5f8");
+export const BUSH_COLOR = (p: Placement) => p.accent ?? "#ffffff";
 
 /** Five-petal blossoms with a yellow centre. */
-function Blossoms({
+export function Blossoms({
   url,
   part,
   items,
@@ -224,35 +225,54 @@ function Blossoms({
 
 const APPLE_SIZE = 0.25; // radius
 
+/** Apple, leaf and stem as one shape in their own colours, so all apples take one draw call. */
+function appleGeometry(scene: THREE.Object3D) {
+  scene.updateMatrixWorld(true);
+  const parts: THREE.BufferGeometry[] = [];
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geometry = bakedGeometry(mesh);
+    const painted = mesh.geometry.getAttribute("color");
+    const base = (mesh.material as THREE.MeshStandardMaterial).color;
+    const colors = new Float32Array(geometry.getAttribute("position").count * 3);
+    for (let i = 0; i < colors.length / 3; i++) {
+      colors[i * 3] = base.r * (painted?.getX(i) ?? 1);
+      colors[i * 3 + 1] = base.g * (painted?.getY(i) ?? 1);
+      colors[i * 3 + 2] = base.b * (painted?.getZ(i) ?? 1);
+    }
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    parts.push(geometry);
+  });
+  // the model stands on the ground; centre the fruit and make its radius 1
+  return mergeGeometries(parts).translate(0, -0.54, 0).scale(1.61, 1.61, 1.61);
+}
+
+function appleMaterial() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
+  // a little light in their own colour keeps the shaded side soft, and the apples red at night
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 0.16;",
+    );
+  };
+  return material;
+}
+
 /** Apples nestled against the leaves, each tilted and turned its own way. */
 function Apples() {
   const { scene: tree } = useGLTF(TREE, false, true);
   const { scene: apple } = useGLTF(APPLE, false, true);
   const look = useMemo(() => {
-    apple.updateMatrixWorld(true);
-    let source: THREE.Mesh | undefined;
-    apple.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) source = o as THREE.Mesh;
-    });
-    const mesh = source!;
-    const geometry = bakedGeometry(mesh);
-    geometry.setAttribute("uv", mesh.geometry.getAttribute("uv"));
-    const map = (mesh.material as THREE.MeshStandardMaterial).map;
-    geometry.scale(1.04, 0.95, 1.04); // a touch rounder
+    const geometry = appleGeometry(apple);
     const o = new THREE.Object3D();
     const rand = seeded(12);
     const lean = new THREE.Vector3();
     const turn = new THREE.Quaternion();
     return {
       geometry,
-      // a little of its own light keeps the shaded side soft
-      material: new THREE.MeshLambertMaterial({
-        map,
-        emissive: "#ffffff",
-        emissiveMap: map,
-        emissiveIntensity: 0.18,
-        side: THREE.DoubleSide,
-      }),
+      material: appleMaterial(),
       matrices: APPLE_TREES.flatMap((t, i) =>
         findSpots(tree, "Pastel_Canopy", [t], APPLE_SPOTS[i % APPLE_SPOTS.length]),
       ).map((f, i) => {

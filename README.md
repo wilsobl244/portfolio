@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bianca Wilson's portfolio
 
-## Getting Started
+A cozy, interactive 3D village where every cottage door opens onto a page of my portfolio. There is also a classic one-page version for anyone who wants to get straight to the projects.
 
-First, run the development server:
+![The village in daylight, with three cottages, wooden signs and a pond](public/projects/village.webp)
+
+## What's inside
+
+- **Walk-in pages:** pick a cottage and the camera glides through its door to About, Projects or Contact.
+- **Day and night:** one button turns the whole village and site to night, with a moon, stars and fireflies.
+- **Little residents:** Gubby strolls around the village, Bee fishes at the pond, and the duck quacks when you click it.
+- **Classic view:** a scrolling page at `/classic` with project showcases, case studies, skills and a résumé. It prints neatly too.
+- **Working contact form:** messages are checked on the server and sent by email.
+- **Made for everyone:** keyboard navigation, a pause button and support for reduced motion.
+
+## Built with
+
+Next.js, React, TypeScript, three.js, React Three Fiber, drei and Resend. The water and the character movement are custom code.
+
+![The village at night](public/projects/village-night.webp)
+
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Edit it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- All text, projects and links: `content/site.ts`
+- Résumé: save it as `public/resume.pdf` and the résumé buttons appear
+- Village: `components/village/`
+- Classic page: `app/classic/` and `components/classic/`
 
-## Learn More
+## Put it online
 
-To learn more about Next.js, take a look at the following resources:
+The site runs on any host that supports Next.js. On [Vercel](https://vercel.com):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push this repository to GitHub.
+2. In Vercel, choose **Add New > Project** and import the repository. The default settings are right.
+3. Add the environment variable below, then deploy.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The site finds its own address on Vercel. With a custom domain, set `url` in `content/site.ts`.
 
-## Deploy on Vercel
+### Contact form
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Messages are sent through [Resend](https://resend.com).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Sign up with the same email address that should receive the messages. Without your own domain, Resend only delivers to that address.
+2. Create an API key.
+3. Save it in Vercel under **Settings > Environment Variables** as `RESEND_API_KEY`, then redeploy.
+
+To try it on your own computer, copy `.env.example` to `.env.local` and put the key there. Without a key, the form offers to open the visitor's email app instead.
