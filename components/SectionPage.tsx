@@ -8,6 +8,7 @@ import { Facts, Hello, Portrait, Pursuits, Swash } from "./Profile";
 import { AllProjects, Arrow, CaseStudyPage, MoreProjects } from "./Projects";
 import { Showcases } from "./Showcases";
 import { ThemeButton } from "./ThemeButton";
+import { WavingBee } from "./WavingBee";
 import "@/app/classic/classic.css";
 
 /** The room behind a front door: a full-screen page for one section, built like the classic
@@ -112,7 +113,7 @@ export function SectionPage({
           </div>
         ) : (
           <>
-            {id === "about" && <About kicker={kicker} hasResume={hasResume} onOpenProjects={() => onGo("projects")} onBack={onBack} />}
+            {id === "about" && <About kicker={kicker} still={still} hasResume={hasResume} onOpenProjects={() => onGo("projects")} onBack={onBack} />}
             {id === "projects" && (
               <>
                 <header className="door-band">
@@ -193,11 +194,13 @@ function BandClouds() {
 
 function About({
   kicker,
+  still,
   hasResume,
   onOpenProjects,
   onBack,
 }: {
   kicker: ReactNode;
+  still: boolean;
   hasResume: boolean;
   onOpenProjects: () => void;
   onBack: () => void;
@@ -208,8 +211,7 @@ function About({
         <div className="classic-inner">
           <div className="about-photo" data-reveal="picture">
             <Portrait />
-            {/* eslint-disable-next-line @next/next/no-img-element -- already small */}
-            <img className="me-gubby" src="/village-gubby.webp" alt="" width={255} height={440} />
+            <WavingBee still={still} />
           </div>
           <div className="about-words" data-reveal-group>
             {kicker}

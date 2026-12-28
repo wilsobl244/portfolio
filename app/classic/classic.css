@@ -1384,12 +1384,24 @@ html:has(.classic) {
 .room .about-photo {
   position: relative;
 }
-.me-gubby {
+.me-bee {
   position: absolute;
-  right: -3.1rem;
-  bottom: -1.6rem;
+  right: -4.1rem;
+  bottom: -1.7rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.me-bee img {
+  display: block;
   width: auto;
-  height: 9rem;
+  height: 11.5rem;
+  transform-origin: bottom;
+  transition: transform var(--quick);
+}
+.me-bee:hover img {
+  transform: scale(1.04);
 }
 .room .hello {
   flex: 1;
@@ -1413,10 +1425,12 @@ html:has(.classic) {
   .room h1 {
     font-size: clamp(2.5rem, 11.5vw, 3.6rem);
   }
-  .me-gubby {
-    left: 10.8rem;
+  .me-bee {
+    left: 10.6rem;
     right: auto;
-    height: 7rem;
+  }
+  .me-bee img {
+    height: 8.75rem;
   }
 }
 
