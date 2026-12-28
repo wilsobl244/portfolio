@@ -1420,6 +1420,7 @@ html:has(.classic) {
 .room .classic-bar nav a::after {
   bottom: 0.4rem;
 }
+.room button.wordmark,
 .back {
   cursor: pointer;
 }

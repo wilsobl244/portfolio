@@ -68,10 +68,10 @@ export function SectionPage({
       <div className="scallops" aria-hidden />
       <header className="classic-bar">
         <div className="classic-inner">
-          <p className="wordmark">
+          <button type="button" className="wordmark" onClick={onBack} aria-label={`${site.name}, back to the village`}>
             {site.wordmark}
             <span className="dot">.</span>
-          </p>
+          </button>
           <nav aria-label="Pages">
             {sections.map((s) => (
               <a
