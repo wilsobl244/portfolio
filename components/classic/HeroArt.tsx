@@ -2,11 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { drawsSlowly } from "../village/graphics";
 import type DioramaType from "./Diorama";
 
 /**
  * The cottage. Everyone gets a picture of it right away; computers then swap in the real 3D
- * version once the page has settled. Phones, slow connections and reduced motion keep the picture.
+ * version once the page has settled. Phones, slow connections, reduced motion and browsers without graphics acceleration keep the picture.
  */
 export function HeroArt() {
   const box = useRef<HTMLDivElement>(null);
@@ -18,9 +19,7 @@ export function HeroArt() {
   useEffect(() => {
     const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     if (saving || !matchMedia("(min-width: 900px) and (hover: hover) and (prefers-reduced-motion: no-preference)").matches) return;
-    const probe = document.createElement("canvas").getContext("webgl2");
-    if (!probe) return;
-    probe.getExtension("WEBGL_lose_context")?.loseContext();
+    if (drawsSlowly()) return;
     let timer = 0;
     let gone = false;
     // a plain import, so phones never download any of the 3D code

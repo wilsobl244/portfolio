@@ -1533,4 +1533,11 @@ html[data-theme="dark"] :is(.frame, .gallery, .project-cover) img:not(.by-night)
   .wordmark {
     font-size: 1.45rem;
   }
+}/* A phone held sideways: keep the greeting small, clear of the pink cottage. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .hero-focus,
+  .hero-actions {
+    display: none;
+  }
 }
+

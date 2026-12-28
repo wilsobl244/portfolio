@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useState, type RefObject } from "react";
+import { Suspense, useRef, useState, type RefObject } from "react";
 import { PerformanceMonitor } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
+import type { WebGLRenderer } from "three";
 import { CameraRig } from "./CameraRig";
 import { Clouds } from "./Clouds";
 import { Decor } from "./Decor";
@@ -16,8 +17,27 @@ import { PondAngler } from "./PondAngler";
 import { Rocks } from "./Rocks";
 import { Smoke } from "./Smoke";
 import { Villager } from "./Villager";
+import { drawsSlowly } from "./graphics";
 import { HOME, type Journey } from "./journey";
 import { villagers } from "@/content/site";
+
+/** Sharpness steps, best first. The village moves down one when it struggles. */
+const SHARPNESS = [1.5, 1.25, 1, 0.8];
+/** Without a graphics chip: fewer pixels, no shadows and no edge smoothing. */
+const SLOW_SHARPNESS = [0.6, 0.45];
+/** Shadows are redrawn on every second frame. Nothing that casts one is fast. */
+const SHADOW_EVERY = 2;
+
+function refreshShadows(gl: WebGLRenderer, now: boolean) {
+  gl.shadowMap.autoUpdate = false;
+  if (now) gl.shadowMap.needsUpdate = true;
+}
+
+function Shadows() {
+  const frame = useRef(0);
+  useFrame(({ gl }) => refreshShadows(gl, frame.current++ % SHADOW_EVERY === 0));
+  return null;
+}
 
 export default function Scene({
   target,
@@ -46,19 +66,23 @@ export default function Scene({
   onLeave: () => void;
   onHome: () => void;
 }) {
-  // Start fully sharp, and step down if the frame rate struggles.
-  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio, 2));
+  const [slow] = useState(drawsSlowly);
+  const steps = slow ? SLOW_SHARPNESS : SHARPNESS;
+  // Start sharp, and step down if the frame rate struggles.
+  const [step, setStep] = useState(0);
+  const [screen] = useState(() => window.devicePixelRatio);
   return (
     <Canvas
-      shadows="percentage"
-      dpr={dpr}
+      shadows={slow ? false : "percentage"}
+      dpr={Math.min(screen, steps[step])}
       flat
       frameloop={covered ? "never" : "always"}
       camera={{ position: [HOME.x, HOME.y, HOME.z], fov: 42, near: 0.1, far: 120 }}
-      gl={{ antialias: true, alpha: true }}
+      gl={{ antialias: !slow, alpha: true }}
       onPointerMissed={() => (document.body.style.cursor = "")}
     >
-      {atHome && <PerformanceMonitor onDecline={() => setDpr((d) => (d > 1.5 ? 1.5 : 1))} />}
+      {atHome && <PerformanceMonitor onDecline={() => setStep((s) => Math.min(s + 1, steps.length - 1))} />}
+      {!slow && <Shadows />}
       <Lights />
 
       <Suspense fallback={null}>
