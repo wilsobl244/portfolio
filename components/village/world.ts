@@ -5,13 +5,24 @@ import * as THREE from "three";
  * curved horizon. Everything is laid out with flat (x, z) coordinates and
  * then dropped onto the sphere with `placeOnPlanet`.
  */
-export const PLANET_RADIUS = 75;
+/**
+ * Upright screens get their own layout: the cottages climb a hill in a zigzag,
+ * so all three fit. It is chosen once, when the village loads.
+ */
+export const TALL = typeof window !== "undefined" && window.innerWidth < window.innerHeight;
+
+export const PLANET_RADIUS = TALL ? 300 : 75;
 
 /**
  * Where villagers may wander. The front edge matters most: any closer to the
  * camera and the bottom of the screen cuts them off.
  */
-export const WANDER = { left: -7, right: 7, back: -4, front: 4.2 };
+export const WANDER = TALL
+  ? { left: -3.4, right: 3.4, back: 1, front: 7.3 }
+  : { left: -7, right: 7, back: -4, front: 4.2 };
+
+/** Where Gubby starts on upright screens: in front of the pond. */
+export const TALL_START = { x: 0.4, z: 6.1 };
 
 /** Gubby is ~6 studs tall in Roblox; this makes villagers ~1.8 units tall. */
 export const VILLAGER_SCALE = 0.3; // keep equal to STUD below
@@ -80,11 +91,20 @@ export type HouseSpec = {
 };
 
 /** Each house doubles as a link to a section of the portfolio. */
-export const HOUSES: HouseSpec[] = [
+const WIDE_HOUSES: HouseSpec[] = [
   { id: "about", label: "About me", x: -7, z: -4.8, yaw: 0.45, size: 1.3, roof: "#ec9fb0", repaint: false },
   { id: "projects", label: "Projects", x: -0.4, z: -8.2, yaw: 0.02, size: 1.42, roof: "#8fc4f0", repaint: true },
   { id: "contact", label: "Contact", x: 7.6, z: -4.6, yaw: -0.5, size: 1.3, roof: "#b39cf0", repaint: true },
 ];
+
+/** The same cottages on upright screens. */
+const TALL_SPOTS: Record<string, Partial<HouseSpec>> = {
+  about: { x: -2.7, z: -13.4, yaw: 0.2 },
+  projects: { x: 2.2, z: -22.5, yaw: -0.12, size: 1.5 },
+  contact: { x: 2.8, z: -4.4, yaw: -0.2 },
+};
+
+export const HOUSES = WIDE_HOUSES.map((h) => (TALL ? { ...h, ...TALL_SPOTS[h.id] } : h));
 
 /* Measured on the cottage at size 1, as seen from the house itself:
    x is sideways, y is up, z is out of the front door. */
@@ -163,7 +183,7 @@ const PINK = ["#ffbdd3", "#ffcfdf", "#ffaac6"];
 
 export type Tree = Placement & { cherry?: boolean; apples?: boolean; mushrooms?: string };
 
-export const TREES: Tree[] = [
+const WIDE_TREES: Tree[] = [
   // back row, in the gaps between the houses
   { x: -4.9, z: -12.6, yaw: 0.4, s: 1.38, cherry: true, color: PINK[0] },
   { x: 7, z: -12.6, yaw: -0.3, s: 1.36, tall: 1.05, color: "#a9dc84", apples: true, mushrooms: "#ff9aa8" },
@@ -178,6 +198,17 @@ export const TREES: Tree[] = [
   { x: -10.9, z: 2.6, yaw: 0.2, s: 0.62, color: "#bbe187", mushrooms: "#ffc08f" },
   { x: 11, z: 2.4, yaw: -0.4, s: 0.64, tall: 0.95, color: "#93d494" },
 ];
+
+const TALL_TREES: Tree[] = [
+  { x: -4.2, z: -23, yaw: 0.4, s: 1.3, cherry: true, color: PINK[0] },
+  { x: 8, z: -25, yaw: -0.2, s: 1.1, cherry: true, color: PINK[1] },
+  { x: 7.4, z: -15, yaw: -0.3, s: 1.2, tall: 1.05, color: "#a9dc84", apples: true, mushrooms: "#ff9aa8" },
+  { x: -10, z: -20, yaw: 1.2, s: 1.1, color: "#93d494" },
+  { x: -5, z: -4.6, yaw: 0.2, s: 0.8, color: "#bbe187", mushrooms: "#ffc08f" },
+  { x: 9.5, z: -7, yaw: 0.2, s: 0.95, cherry: true, color: PINK[2] },
+];
+
+export const TREES = TALL ? TALL_TREES : WIDE_TREES;
 
 export const CHERRY_TREES = TREES.filter((t) => t.cherry);
 export const APPLE_TREES = TREES.filter((t) => t.apples);
@@ -200,17 +231,15 @@ const SIGN_GAP = 0.25;
  * The boards of the outer two hang towards their house, and the middle one's
  * hangs to the left.
  */
-const SIGN_SPOTS: Record<string, { side: -1 | 1; size: number }> = {
-  about: { side: -1, size: 1.32 },
-  projects: { side: 1, size: 1.55 },
-  contact: { side: 1, size: 1.32 },
-};
+const SIGN_SPOTS: Record<string, { side: -1 | 1; size: number }> = TALL
+  ? { about: { side: 1, size: 1.4 }, projects: { side: -1, size: 1.6 }, contact: { side: -1, size: 1.25 } }
+  : { about: { side: -1, size: 1.32 }, projects: { side: 1, size: 1.55 }, contact: { side: 1, size: 1.32 } };
 /** From the post to the tip of the beam, at size 1. */
 const BEAM = 1.86;
 export const SIGNS = HOUSES.map((h) => {
   const { side, size } = SIGN_SPOTS[h.id];
   // the beam ends just short of the roof
-  const at = atHouse(h, side * ROOF, FRONT, side * (BEAM * size + SIGN_GAP), 0.5);
+  const at = atHouse(h, side * ROOF, FRONT, side * (BEAM * size + SIGN_GAP), TALL && h.id === "about" ? -1.8 : 0.5);
   return { id: h.id, ...at, side, s: size, yaw: Math.atan2(-at.x, 16.5 - at.z) };
 });
 
@@ -265,7 +294,7 @@ export const BUSHES: Placement[] = [
     const look = { color: LEAF, accent: HOUSE_BLOOM[h.id] };
     const outer = h.x < 0 ? -1 : 1;
     // the middle house has its sign on the right, so its hedge goes left
-    const hedge = h.id === "projects" ? -1 : outer;
+    const hedge = TALL ? -SIGN_SPOTS[h.id].side : h.id === "projects" ? -1 : outer;
     return [
       // a matching pair at the front corners, clear of the flower pots
       { ...atHouse(h, -WALL, FRONT, -0.75, 0.2), yaw: h.yaw, s: 0.5, ...look },
@@ -277,7 +306,7 @@ export const BUSHES: Placement[] = [
   }),
   // a white pair framing the pond
   { x: -4.7, z: 2.3, yaw: 0.35, s: 0.52, color: LEAF, accent: WHITE },
-  { x: 4.7, z: 2.3, yaw: -0.35, s: 0.52, color: LEAF, accent: WHITE },
+  { x: 4.7, z: TALL ? 5.2 : 2.3, yaw: -0.35, s: 0.52, color: LEAF, accent: WHITE },
 ];
 
 /* --- rocks: two small groups --- */
@@ -348,7 +377,7 @@ const SOLID: Obstacle[] = [
 
 export const FLOWERS: Placement[] = HOUSES.flatMap((h) => {
   // on the other side of the path from the sign
-  const side = h.x < 0 ? 1 : -1;
+  const side = TALL ? -SIGN_SPOTS[h.id].side : h.x < 0 ? 1 : -1;
   const out: Placement[] = [];
   for (let row = 0; row < 2; row++) {
     for (let i = 0; i < 3; i++) {
@@ -398,7 +427,12 @@ export const GRASS_TUFTS: Placement[] = (() => {
 
 /** Things villagers walk around. Flowers are small enough to walk through. */
 /** Bee strolls along this line, from her spot by the flowers to the pond. */
-export const BEE_PATH = [
+export const BEE_PATH = TALL ? [
+  { x: 3.9, z: 3.9 },
+  { x: 4.15, z: 2.9 },
+  { x: 4.1, z: 1.9 },
+  { x: 3.84, z: 1.02 },
+] : [
   { x: 4.55, z: -2.45 },
   { x: 4.4, z: -0.7 },
   { x: 4.12, z: 0.36 },

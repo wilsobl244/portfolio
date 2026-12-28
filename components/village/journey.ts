@@ -18,9 +18,9 @@ export const FADE_SECONDS = 0.35;
 /** Where the camera rests, and the point it looks at. */
 export const HOME = { x: 0, y: 5.6, z: 16.5 };
 export const LOOK = { x: 0, y: 3, z: -1.5 };
-/** The same for upright screens: the middle house with its sign, under more sky. */
-const HOME_PHONE = { x: 0.75, y: 5.9, z: 18.6 };
-const LOOK_PHONE = { x: 0.75, y: 3.9, z: -1.5 };
+/** The same for upright screens: higher up, so the three cottages stack up the hill. */
+const HOME_PHONE = { x: 0, y: 19.5, z: 25.5 };
+const LOOK_PHONE = { x: 0, y: 4.4, z: -4.5 };
 /** Screens narrower than this (width / height) step back, so no sign is cut off. */
 const FULL_VIEW = 1.82;
 const MAX_STEP_BACK = 1.4;

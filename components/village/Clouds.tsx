@@ -92,7 +92,7 @@ const GROUPS: CloudGroup[] = [
   // the main group, in the open sky right of the greeting
   {
     x: 2.4,
-    phoneX: -7.6,
+    phoneX: -22,
     clouds: [
       { shape: "big", x: 0, y: 3.6, z: -34, s: 1.3 },
       { shape: "round", x: 3.7, y: 3.2, z: -28, s: 0.85 },
@@ -111,9 +111,9 @@ const GROUPS: CloudGroup[] = [
   { x: 41, clouds: [{ shape: "big", x: 0, y: 5.4, z: -34, s: 1.3, flip: true }] },
 ];
 
-/** The bunny has its own patch of sky, and moves to the middle on phones. */
+/** The bunny has its own patch of sky. On phones it makes way for the moon at night. */
 const BUNNY: CloudGroup = { x: 10, clouds: [{ shape: "bunny", x: 0, y: 6.6, z: -26, s: 1.2 }] };
-const BUNNY_PHONE: CloudGroup = { x: 4.2, clouds: [{ shape: "bunny", x: 0, y: 4.9, z: -26, s: 0.85 }] };
+const BUNNY_PHONE: CloudGroup = { x: 6.6, nightX: 9, clouds: [{ shape: "bunny", x: 0, y: 4.5, z: -30, s: 0.8 }] };
 
 function cloudGeometry({ puffs, melt }: { puffs: Puff[]; melt: number }) {
   const merged = mergeGeometries(

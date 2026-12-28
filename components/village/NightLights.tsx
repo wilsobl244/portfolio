@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { LIGHT, NIGHT, WHEN, horizonColor, night, phase, sunset, windowPhase } from "./night";
 import { OnPlanet } from "./Props";
 import { setAll, useNight } from "./useNight";
-import { DOORSTEPS, LANTERN, groundY, seeded } from "./world";
+import { DOORSTEPS, LANTERN, TALL, groundY, seeded } from "./world";
 
 const DAY_SKY = new THREE.Color(LIGHT.day.sky);
 const NIGHT_SKY = new THREE.Color(LIGHT.night.sky);
@@ -42,7 +42,7 @@ export function Lights() {
 
   return (
     <>
-      <fog attach="fog" args={["#ffffff", 26, 60]} />
+      <fog attach="fog" args={TALL ? ["#ffffff", 46, 100] : ["#ffffff", 26, 60]} />
       <hemisphereLight ref={sky} />
       <directionalLight
         ref={sun}

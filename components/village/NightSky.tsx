@@ -12,7 +12,7 @@ import { seeded } from "./world";
 const STARS = 620;
 /** Where the moon hangs, as part of the screen from the top left, and how wide it is. */
 const MOON = { x: 0.9, y: 0.2, size: 0.15 };
-const MOON_PHONE = { x: 0.83, y: 0.262, size: 0.18 };
+const MOON_PHONE = { x: 0.85, y: 0.212, size: 0.16 };
 /** The greeting, as [left, bottom, right, top] from -1 to 1: stars are faint here. */
 const TEXT = [-1, 0.2, 0, 1];
 const TEXT_PHONE = [-1, 0.35, 1, 1];

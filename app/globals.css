@@ -1533,7 +1533,18 @@ html[data-theme="dark"] :is(.frame, .gallery, .project-cover) img:not(.by-night)
   .wordmark {
     font-size: 1.45rem;
   }
-}/* A phone held sideways: keep the greeting small, clear of the pink cottage. */
+}/* Upright phones: a short greeting, so all three cottages stay clear of it. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .hero-focus {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-width: 700px) and (max-height: 720px) {
+  .hero-actions {
+    display: none;
+  }
+}
+/* A phone held sideways: keep the greeting small, clear of the pink cottage. */
 @media (orientation: landscape) and (max-height: 480px) {
   .hero-focus,
   .hero-actions {

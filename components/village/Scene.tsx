@@ -19,12 +19,15 @@ import { Smoke } from "./Smoke";
 import { Villager } from "./Villager";
 import { drawsSlowly } from "./graphics";
 import { HOME, type Journey } from "./journey";
+import { TALL, TALL_START } from "./world";
 import { villagers } from "@/content/site";
+
+const RESIDENTS = villagers.map((v) => (TALL ? { ...v, ...TALL_START } : v));
 
 /** Sharpness steps, best first. The village moves down one when it struggles. */
 const SHARPNESS = [1.5, 1.25, 1, 0.8];
-/** Without a graphics chip: fewer pixels, no shadows and no edge smoothing. */
-const SLOW_SHARPNESS = [0.6, 0.45];
+/** Without a graphics chip: no shadows and no edge smoothing. Fewer pixels would hardly help. */
+const SLOW_SHARPNESS = [1];
 /** Shadows are redrawn on every second frame. Nothing that casts one is fast. */
 const SHADOW_EVERY = 2;
 
@@ -81,7 +84,7 @@ export default function Scene({
       gl={{ antialias: !slow, alpha: true }}
       onPointerMissed={() => (document.body.style.cursor = "")}
     >
-      {atHome && <PerformanceMonitor onDecline={() => setStep((s) => Math.min(s + 1, steps.length - 1))} />}
+      {atHome && !slow && <PerformanceMonitor onDecline={() => setStep((s) => Math.min(s + 1, steps.length - 1))} />}
       {!slow && <Shadows />}
       <Lights />
 
@@ -102,7 +105,7 @@ export default function Scene({
         <Clouds still={still} />
         <NightSky still={still} />
         <NightLights still={still} />
-        {villagers.map((v, i) => (
+        {RESIDENTS.map((v, i) => (
           <Villager key={i} spec={v} still={still} />
         ))}
         <CameraRig
