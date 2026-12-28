@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { about, projectsIntro, projectsTitle, sections, site, type Section } from "@/content/site";
 import { Reveal } from "./classic/Reveal";
 import { Go } from "./Go";
 import { Facts, Hello, Portrait, Pursuits, Swash } from "./Profile";
 import { AllProjects, Arrow, CaseStudyPage, MoreProjects } from "./Projects";
 import { Showcases } from "./Showcases";
+import { Foot } from "./Foot";
 import { ThemeButton } from "./ThemeButton";
 import { WavingBee } from "./WavingBee";
 import "@/app/classic/classic.css";
@@ -37,7 +38,6 @@ export function SectionPage({
   /** Straight to another page, without passing the village. */
   onGo: (id: Section["id"]) => void;
 }) {
-  const next = sections[(sections.findIndex((s) => s.id === id) + 1) % sections.length];
   const ref = useRef<HTMLElement>(null);
   const lastStudy = useRef<string | null>(null);
   const shownStudy = id === "projects" ? study : null;
@@ -56,8 +56,6 @@ export function SectionPage({
       ref.current.focus({ preventScroll: true });
     }
   }, [open, shownStudy]);
-
-  const kicker = <p className="kicker">{sections.find((s) => s.id === id)!.cottage}</p>;
 
   return (
     <main
@@ -113,13 +111,12 @@ export function SectionPage({
           </div>
         ) : (
           <>
-            {id === "about" && <About kicker={kicker} still={still} hasResume={hasResume} onOpenProjects={() => onGo("projects")} onBack={onBack} />}
+            {id === "about" && <About still={still} hasResume={hasResume} onOpenProjects={() => onGo("projects")} onBack={onBack} />}
             {id === "projects" && (
               <>
                 <header className="door-band">
                   <div className="classic-inner projects-head">
                     <div data-reveal-group>
-                      {kicker}
                       <h1 id="room-title">
                         {projectsTitle[0]}{" "}
                         <span className="no-break">
@@ -158,24 +155,13 @@ export function SectionPage({
                 </div>
               </>
             )}
-            {id === "contact" && <Hello resume={hasResume} kicker={kicker} />}
+            {id === "contact" && <Hello page resume={hasResume} />}
             <Reveal />
           </>
         )}
       </div>
 
-      <footer className="classic-foot">
-        <div className="classic-inner">
-          <p className="wordmark">
-            {site.wordmark}
-            <span className="dot">.</span>
-          </p>
-          <p>{site.tagline.join(" ")}</p>
-          <button className="foot-next" onClick={() => onGo(next.id)}>
-            Next: {next.title} <Go />
-          </button>
-        </div>
-      </footer>
+      <Foot still={still} />
     </main>
   );
 }
@@ -193,13 +179,11 @@ function BandClouds() {
 }
 
 function About({
-  kicker,
   still,
   hasResume,
   onOpenProjects,
   onBack,
 }: {
-  kicker: ReactNode;
   still: boolean;
   hasResume: boolean;
   onOpenProjects: () => void;
@@ -214,7 +198,6 @@ function About({
             <WavingBee still={still} />
           </div>
           <div className="about-words" data-reveal-group>
-            {kicker}
             <h1 id="room-title">
               Hi, I’m{" "}
               <span className="no-break">

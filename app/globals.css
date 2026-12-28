@@ -1467,16 +1467,16 @@ html[data-theme="dark"] :is(.frame, .gallery, .project-cover) img:not(.by-night)
 @media (max-width: 700px) {
   .top-bar {
     flex-wrap: wrap;
-    gap: 0.25rem 0.5rem;
-    padding: 0.75rem 1.25rem 0;
+    gap: 0.25rem;
+    padding: 0.75rem 1.1rem 0 1.25rem;
   }
   .menu {
     gap: 0;
     margin-right: 0;
-    font-size: clamp(0.88rem, 4.1vw, 1.05rem);
+    font-size: clamp(0.84rem, 3.7vw, 1.05rem); /* one line with the logo on most phones */
   }
   .menu a:not(.btn) {
-    padding: 0 clamp(0.25rem, 1.4vw, 0.6rem);
+    padding: 0 clamp(0.25rem, 1.15vw, 0.6rem);
   }
   .menu .theme {
     margin: 0 0 0 0.25rem;
@@ -1529,9 +1529,9 @@ html[data-theme="dark"] :is(.frame, .gallery, .project-cover) img:not(.by-night)
   }
 }
 
-@media (max-width: 375px) {
+@media (max-width: 420px) {
   .wordmark {
-    font-size: 1.45rem;
+    font-size: 1.5rem;
   }
 }/* Upright phones: a short greeting, so all three cottages stay clear of it. */
 @media (orientation: portrait) and (max-width: 700px) {
@@ -1542,6 +1542,12 @@ html[data-theme="dark"] :is(.frame, .gallery, .project-cover) img:not(.by-night)
 @media (orientation: portrait) and (max-width: 700px) and (max-height: 720px) {
   .hero-actions {
     display: none;
+  }
+}
+/* The smallest phones: the name ends before the moon and the bunny. */
+@media (orientation: portrait) and (max-width: 385px) {
+  .hero h1 {
+    font-size: 7.7vw;
   }
 }
 /* A phone held sideways: keep the greeting small, clear of the pink cottage. */

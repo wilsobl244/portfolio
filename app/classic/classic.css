@@ -48,6 +48,7 @@ html:has(.classic),
   --rose-fill: color-mix(in srgb, #6f55b0, #6b55ab var(--n-text));
   --rose-deep: color-mix(in srgb, #523a8c, #57438f var(--n-text));
   --blush: color-mix(in srgb, #e2d8f8, #45356e var(--n-text));
+  --band: color-mix(in srgb, #35275c, #2a1a47 var(--n-text));
   --soft: color-mix(in srgb, #f0eafb, #261b4a var(--n-text));
   --swash: color-mix(in srgb, #b9a4ea, #8f78cf var(--n-text));
   --accent: color-mix(in srgb, #c0aeee, #8d7bc9 var(--n-text));
@@ -996,22 +997,85 @@ html:has(.classic) {
 /* ---------- foot ---------- */
 
 .classic-foot {
-  padding: 1.6rem 0;
-  color: #e9d6dd;
+  position: relative; /* the button sits across its edge */
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: 0 1.25rem 2.5rem;
+  color: #f3e4e8;
   background: var(--band);
 }
-.classic-foot .classic-inner {
+.foot-top {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-top: -1.75rem;
+  margin-bottom: 0.5rem;
+  color: #fff;
+  background: var(--rose-fill);
+  border-radius: 0.9rem;
+  box-shadow: 0 6px 18px rgba(30, 12, 35, 0.22);
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform var(--swift);
+}
+.foot-top svg {
+  width: 1.9rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--swift);
+}
+.foot-links {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 2rem;
+  gap: 1rem;
 }
-.classic-foot .wordmark {
-  color: #fdeee6;
+.foot-links a {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--band);
+  background: #fdf1ec;
+  border-radius: 50%;
+  transition: background-color 0.2s ease, transform var(--swift);
 }
-.classic-foot .dot {
-  color: #f4b3b9;
+.foot-links svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  fill: currentColor;
+}
+.foot-links .foot-mail {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+@media (hover: hover) {
+  .foot-top:hover {
+    background: var(--rose-deep);
+  }
+  .foot-top:hover svg {
+    transform: translateY(-0.2rem);
+  }
+  .foot-links a:hover {
+    background: #fff;
+    transform: translateY(-0.2rem);
+  }
+}
+.classic-foot :is(button, a):active {
+  transform: scale(0.95);
+}
+.classic-foot :is(button, a):focus-visible {
+  outline: 3px solid #fdf1ec;
+  outline-offset: 3px;
+}
+.classic-foot p {
+  font-weight: 500;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
 }
 
 /* ---------- a case study, over the page or on its own ---------- */
@@ -1409,21 +1473,12 @@ html:has(.classic) {
   align-items: center;
   background: linear-gradient(var(--blush), var(--cream) 85%);
 }
-.foot-next {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
-  font-weight: 600;
-  color: #fdeee6;
-  cursor: pointer;
-}
-.foot-next:hover .go-arrow {
-  transform: translateX(0.3rem);
-}
 @media (max-width: 760px) {
   .room h1 {
     font-size: clamp(2.5rem, 11.5vw, 3.6rem);
+  }
+  .room-about h1 {
+    margin-top: 1.25rem; /* clear of Bee's shoes */
   }
   .me-bee {
     left: 10.6rem;

@@ -23,14 +23,12 @@ export type Section = {
   title: string;
   /** Shorter name for the menu. */
   menu: string;
-  /** The house it is in, shown above the heading. */
-  cottage: string;
 };
 
 export const sections: Section[] = [
-  { id: "about", title: "About me", menu: "About", cottage: "The pink cottage" },
-  { id: "projects", title: "Projects", menu: "Projects", cottage: "The blue cottage" },
-  { id: "contact", title: "Contact", menu: "Contact", cottage: "The lavender cottage" },
+  { id: "about", title: "About me", menu: "About" },
+  { id: "projects", title: "Projects", menu: "Projects" },
+  { id: "contact", title: "Contact", menu: "Contact" },
 ];
 
 /*

@@ -148,15 +148,14 @@ export function Pursuits({ village }: { village: (text: ReactNode) => ReactNode 
   );
 }
 
-/** `kicker` turns it into a page of its own, with the main heading. */
-export function Hello({ resume, kicker }: { resume: boolean; kicker?: ReactNode }) {
-  const Heading = kicker ? "h1" : "h2";
+/** `page` turns it into a page of its own, with the main heading. */
+export function Hello({ resume, page = false }: { resume: boolean; page?: boolean }) {
+  const Heading = page ? "h1" : "h2";
   return (
-    <section className="hello" id={kicker ? undefined : "contact"} data-nav="contact">
+    <section className="hello" id={page ? undefined : "contact"} data-nav="contact">
       <div className="classic-inner">
         <div data-reveal-group>
-          {kicker}
-          <Heading id={kicker ? "room-title" : undefined}>
+          <Heading id={page ? "room-title" : undefined}>
             Let’s{" "}
             <span className="no-break">
               connect.

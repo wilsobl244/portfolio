@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef, useState, type RefObject } from "react";
+import { Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import type { WebGLRenderer } from "three";
@@ -74,6 +74,16 @@ export default function Scene({
   // Start sharp, and step down if the frame rate struggles.
   const [step, setStep] = useState(0);
   const [screen] = useState(() => window.devicePixelRatio);
+  // turning a phone needs the other layout, so load the village again
+  useEffect(() => {
+    if (!atHome || !matchMedia("(hover: none)").matches) return;
+    const check = () => {
+      if (window.innerWidth < window.innerHeight !== TALL) window.location.reload();
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [atHome]);
   return (
     <Canvas
       shadows={slow ? false : "percentage"}
