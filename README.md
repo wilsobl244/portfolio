@@ -9,7 +9,7 @@ A cozy, interactive 3D village where every cottage door opens onto a page of my 
 - **Walk-in pages:** pick a cottage and the camera glides through its door to About, Projects or Contact.
 - **Day and night:** one button turns the whole village and site to night, with a moon, stars and fireflies.
 - **Little residents:** Gubby strolls around the village, Bee fishes at the pond, and the duck quacks when you click it.
-- **Classic view:** a scrolling page at `/classic` with project showcases, case studies, skills and a résumé. It prints neatly too.
+- **Classic view:** a scrolling page at `/classic` with project showcases, case studies and skills. It prints neatly too.
 - **Working contact form:** messages are checked on the server and sent by email.
 - **Made for everyone:** keyboard navigation, a pause button and support for reduced motion.
 
